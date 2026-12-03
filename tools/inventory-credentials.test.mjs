@@ -7,11 +7,13 @@ const vectors = JSON.parse(readFileSync(new URL('../spec/vectors/mldsa65_authent
 const hybrid = JSON.parse(readFileSync(new URL('../spec/vectors/hybrid_authentication.json', import.meta.url)));
 
 test('classify complete standard encoding, preserve original bytes, report unknown verifier policy', () => {
-  const record = { publicKeyCose: vectors.vectors[0].input.storedPublicKeyCose };
+  const record = { legacyCredentialFormat: null, rpId: 'tenant.example', enrolledAt: '2026-12-03T00:00:00Z', publicKeyCose: vectors.vectors[0].input.storedPublicKeyCose };
   const original = JSON.stringify(record);
   const row = inventoryCredential(record);
   assert.equal(row.classification, 'standard-mldsa65-encoding');
   assert.equal(row.verifierPolicy, 'unknown');
+  assert.equal(row.rpId, record.rpId);
+  assert.equal(row.enrolledAt, record.enrolledAt);
   assert.equal(JSON.stringify(record), original);
 });
 
