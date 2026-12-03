@@ -273,3 +273,5 @@ All binary data in vectors is base64url-encoded (no padding).
 - [ ] `spec/schema/` — JSON Schema for vector file validation
 - [ ] Additional attestation formats (TPM, Android)
 - [ ] Backup flags enforcement policies (RequireSingleDevice, RequireBackupEligible)
+
+Go HTTP credential stores persist nullable `BackupEligible` enrollment state and the latest verified `BackupState`. Known BE changes are rejected before authentication succeeds; historical nil BE is preserved as unknown. See packages/server-go/README.md.

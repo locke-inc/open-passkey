@@ -331,10 +331,12 @@ func (p *Passkey) FinishRegistration(w http.ResponseWriter, r *http.Request) {
 	prfEnabled := req.PRFSupported != nil && *req.PRFSupported
 
 	cred := StoredCredential{
-		CredentialID:  result.CredentialID,
-		PublicKeyCOSE: result.PublicKeyCOSE,
-		SignCount:     result.SignCount,
-		UserID:        req.UserID,
+		CredentialID:   result.CredentialID,
+		PublicKeyCOSE:  result.PublicKeyCOSE,
+		BackupEligible: &result.BackupEligible,
+		BackupState:    &result.BackupState,
+		SignCount:      result.SignCount,
+		UserID:         req.UserID,
 	}
 
 	if prfEnabled {
@@ -568,6 +570,13 @@ func (p *Passkey) FinishAuthentication(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Backup eligibility is a credential property fixed at enrollment. Check
+	// only known enrollment facts; a historical NULL is not evidence of false.
+	if stored.BackupEligible != nil && *stored.BackupEligible != result.BackupEligible {
+		writeError(w, http.StatusBadRequest, "credential backup eligibility changed")
+		return
+	}
+	stored.BackupState = &result.BackupState
 	// Update stored sign count
 	stored.SignCount = result.SignCount
 	if err := p.config.CredentialStore.Update(stored); err != nil {

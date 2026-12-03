@@ -133,3 +133,7 @@ retry through authentication rather than duplicating registration.
 ## Algorithm migration
 
 New registrations accept ES256 or ML-DSA-65 with RFC 9964 AKP `kty=7` (alg `-49`, public bytes at `-1`). Historical `kty=8` ML-DSA and `kty=9`/`-52` composite keys require explicit per-credential provenance for authentication. IANA `-52` means classical ESP512. Do not relabel stored bytes or infer provenance from algorithm identifiers. See [migration and inventory](../../docs/ALGORITHM_MIGRATION.md).
+
+### Backup flags in credential stores
+
+Persist `StoredCredential.BackupEligible` and `BackupState` as nullable booleans. Registration records verified BE/BS flags. Authentication rejects a changed BE when enrollment BE is known and updates the verified BS state only after successful verification. A historical nil BE remains unknown; do not backfill it from a request or COSE algorithm. This policy currently belongs to the Go HTTP binding; other bindings require their own persistence integration.

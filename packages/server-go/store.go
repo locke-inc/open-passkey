@@ -27,10 +27,14 @@ type StoredCredential struct {
 	LegacyCredentialFormat webauthn.LegacyCredentialFormat // Trusted enrollment provenance; empty is standards-only.
 	CredentialID           []byte
 	PublicKeyCOSE          []byte
-	SignCount              uint32
-	UserID                 string
-	PRFSalt                []byte // 32-byte random salt for PRF eval (nil if PRF not used)
-	PRFSupported           bool   // whether this credential was registered with PRF
+	// BackupEligible is immutable enrollment state; nil preserves historical unknowns.
+	BackupEligible *bool
+	// BackupState is the latest verified BS flag; nil means unobserved.
+	BackupState  *bool
+	SignCount    uint32
+	UserID       string
+	PRFSalt      []byte // 32-byte random salt for PRF eval (nil if PRF not used)
+	PRFSupported bool   // whether this credential was registered with PRF
 }
 
 // CredentialStore manages WebAuthn credential persistence.
