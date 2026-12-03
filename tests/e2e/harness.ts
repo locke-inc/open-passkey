@@ -72,7 +72,6 @@ export async function runFullCeremony(baseUrl: string, origin: string) {
     challenge: base64urlDecode(regOptions.challenge),
     origin,
     algorithms,
-    ceremony: VERIFIED_SYNCED_CEREMONY,
   });
 
   // Step 3: Finish registration
@@ -112,7 +111,6 @@ export async function runFullCeremony(baseUrl: string, origin: string) {
     challenge: base64urlDecode(authOptions.challenge),
     origin,
     credential: createResult.credential,
-    ceremony: VERIFIED_SYNCED_CEREMONY,
   });
 
   // Step 6: Finish authentication
@@ -139,7 +137,6 @@ export async function runFullCeremony(baseUrl: string, origin: string) {
 }
 
 /**
- * Drives a discoverable (usernameless) authentication ceremony: begin without
  * userId, assert, then finish. Mirrors the SDK workaround of echoing the
  * challenge back as the finish lookup key (see PasskeyClient.authenticate).
  */
@@ -247,7 +244,6 @@ export async function runInvalidAuthTest(baseUrl: string, origin: string) {
     challenge: base64urlDecode(regOptions.challenge),
     origin,
     algorithms,
-    ceremony: VERIFIED_SYNCED_CEREMONY,
   });
 
   await post(baseUrl, "/passkey/register/finish", {
@@ -271,7 +267,6 @@ export async function runInvalidAuthTest(baseUrl: string, origin: string) {
     challenge: base64urlDecode(authOptions.challenge),
     origin,
     credential: createResult.credential,
-    ceremony: VERIFIED_SYNCED_CEREMONY,
   });
 
   // Tamper with the signature (flip a byte)
