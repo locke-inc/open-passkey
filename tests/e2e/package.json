@@ -7,11 +7,14 @@
     "test": "vitest run",
     "test:express": "vitest run -t 'express'",
     "test:go": "vitest run -t 'go-nethttp'",
-    "test:fastapi": "vitest run -t 'fastapi'"
+    "test:fastapi": "vitest run -t 'fastapi'",
+    "test:reference": "vitest run reference-rp.test.ts"
   },
   "devDependencies": {
     "vitest": "^4.1.12",
     "typescript": "^5.9.3",
-    "@open-passkey/authenticator": "file:../../packages/authenticator-ts"
+    "@open-passkey/authenticator": "file:../../packages/authenticator-ts",
+    "@open-passkey/core": "file:../../packages/core-ts",
+    "@types/node": "^25.5.0"
   }
 }

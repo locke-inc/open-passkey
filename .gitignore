@@ -4,6 +4,7 @@ node_modules/
 package-lock.json
 # Un-ignore lockfiles needed by CI (npm ci requires them)
 !tests/e2e/package-lock.json
+!tests/browser-extension/package-lock.json
 !examples/express/package-lock.json
 !examples/angular/package-lock.json
 !packages/core-ts/package-lock.json

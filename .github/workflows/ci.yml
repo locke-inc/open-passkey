@@ -272,6 +272,10 @@ jobs:
       # Install Python packages for FastAPI example
       - name: Install Python packages
         run: pip install -e packages/core-py -e packages/server-py -e packages/server-fastapi uvicorn
+      - name: Typecheck E2E harness
+        run: cd tests/e2e && npx tsc --noEmit
+      - name: Audit browser integration test tooling
+        run: npm ci --prefix tests/browser-extension && npm audit --prefix tests/browser-extension
       # Run E2E tests
       - name: E2E tests
         run: cd tests/e2e && npx vitest run
