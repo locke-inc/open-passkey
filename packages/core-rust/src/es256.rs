@@ -1,6 +1,6 @@
 use ecdsa::signature::Verifier;
 use p256::ecdsa::{Signature, VerifyingKey};
-use p256::EncodedPoint;
+use p256::Sec1Point;
 use sha2::{Digest, Sha256};
 
 use crate::types::WebAuthnError;
@@ -19,13 +19,13 @@ pub fn verify_es256(
     signature_der: &[u8],
 ) -> Result<(), WebAuthnError> {
     // Build the uncompressed point: 0x04 || x || y
-    let point = EncodedPoint::from_affine_coordinates(
+    let point = Sec1Point::from_affine_coordinates(
         p256::FieldBytes::from_slice(x),
         p256::FieldBytes::from_slice(y),
         false,
     );
 
-    let verifying_key = VerifyingKey::from_encoded_point(&point)
+    let verifying_key = VerifyingKey::from_sec1_point(&point)
         .map_err(|_| WebAuthnError::SignatureInvalid)?;
 
     // Verification data = authData || SHA256(clientDataJSON)

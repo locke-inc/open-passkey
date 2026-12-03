@@ -106,10 +106,21 @@ jobs:
         run: cd packages/core-py && pip install -e ".[dev,pq]" && pytest tests/ -v
       - name: Test server-py
         run: pip install -e packages/server-py && cd packages/server-py && pytest tests/ -v
-      - name: Audit dependencies
+      - name: Update Python packaging tools
+        run: pip install -U pip setuptools wheel
+      - name: Capture tested Python environment
+        run: python -c 'import os, sysconfig; open(os.environ["GITHUB_ENV"], "a").write("AUDIT_SITE_PACKAGES=" + sysconfig.get_path("purelib") + "\n")'
+      # Audit tooling needs Python >=3.11 for patched filelock. Keep it outside
+      # the tested environment, including when the library is tested on 3.10.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit dependencies and audit tooling
         run: |
-          pip install -U pip setuptools wheel
-          pip install pip-audit && pip-audit
+          python -m venv /tmp/passkey-audit
+          /tmp/passkey-audit/bin/pip install -U pip "pip-audit==2.10.1" "filelock>=4.2.1"
+          /tmp/passkey-audit/bin/pip-audit --path "$AUDIT_SITE_PACKAGES"
+          /tmp/passkey-audit/bin/pip-audit
 
   core-php:
     runs-on: ubuntu-latest
