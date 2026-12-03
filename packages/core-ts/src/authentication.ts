@@ -6,10 +6,10 @@ import { verifyClientData } from "./clientdata.js";
 import { parseAuthenticatorData, verifyRPIdHash } from "./authdata.js";
 import { SignatureInvalidError, SignCountRollbackError, UnsupportedAlgorithmError, UserPresenceRequiredError, UserVerificationRequiredError, InvalidBackupStateError } from "./errors.js";
 import {
+  validateCredentialPublicKey,
   COSE_ALG_ES256,
   COSE_ALG_MLDSA65,
   COSE_ALG_COMPOSITE_MLDSA65_ES256,
-  COSE_KTY_MLDSA,
   COSE_KTY_COMPOSITE,
 } from "./cose.js";
 import type { AuthenticationInput, AuthenticationResult } from "./types.js";
@@ -120,13 +120,8 @@ function verifyMLDSA65Signature(
   sigBytes: Uint8Array,
 ): void {
   const raw = decode(coseKeyBytes) as Record<string, unknown>;
-  const kty = raw["1"];
-  const alg = raw["3"];
   const pub = raw["-1"] as Uint8Array;
 
-  if (kty !== COSE_KTY_MLDSA || alg !== COSE_ALG_MLDSA65) {
-    throw new UnsupportedAlgorithmError();
-  }
 
   const verifyData = new Uint8Array([...authDataRaw, ...clientDataHash]);
   const valid = ml_dsa65.verify(sigBytes, verifyData, pub);
@@ -225,6 +220,7 @@ export function verifyAuthentication(
 
   const clientDataHash = sha256(clientDataJSONRaw);
   const sigBytes = base64urlDecode(input.signature);
+  validateCredentialPublicKey(input.storedPublicKeyCose, input.legacyCredentialFormat);
   const alg = identifyCOSEAlgorithm(input.storedPublicKeyCose);
 
   switch (alg) {

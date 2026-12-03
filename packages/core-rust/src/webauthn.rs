@@ -31,6 +31,67 @@ fn get_cose_bytes(map: &[(Value, Value)], key: i128) -> Option<Vec<u8>> {
         })
 }
 
+// Legacy selection must come from audited stored credential provenance.
+fn validate_public_key(
+    map: &[(Value, Value)],
+    legacy_format: Option<&str>,
+) -> Result<(), WebAuthnError> {
+    let kty = get_cose_int_value(map, 1);
+    let alg = get_cose_int_value(map, 3);
+    let pub_key = get_cose_bytes(map, -1);
+    let has = |label| {
+        map.iter()
+            .any(|(k, _)| matches!(k, Value::Integer(i) if i128::from(*i) == label))
+    };
+    let valid = if let Some(format) = legacy_format {
+        let profile = match format {
+            "open-passkey-mldsa65-v0" => Some((8, -49, 1952)),
+            "open-passkey-composite-v0" => Some((9, -52, 2017)),
+            _ => None,
+        };
+        profile.map_or(false, |(t, a, n)| {
+            kty == Some(t)
+                && alg == Some(a)
+                && pub_key.as_ref().map_or(false, |p| p.len() == n)
+                && !has(-2)
+        })
+    } else if kty == Some(7) && alg == Some(-49) {
+        pub_key.as_ref().map_or(false, |p| p.len() == 1952) && !has(-2)
+    } else {
+        kty == Some(2)
+            && alg == Some(-7)
+            && get_cose_int_value(map, -1) == Some(1)
+            && get_cose_bytes(map, -2).map_or(false, |p| p.len() == 32)
+            && get_cose_bytes(map, -3).map_or(false, |p| p.len() == 32)
+            && !has(-4)
+    };
+    if valid {
+        Ok(())
+    } else {
+        Err(WebAuthnError::UnsupportedCoseAlgorithm)
+    }
+}
+
+fn validate_registration_key(data: &[u8], map: &[(Value, Value)]) -> Result<(), WebAuthnError> {
+    validate_public_key(map, None)?;
+    let mut expected = if get_cose_int_value(map, 3) == Some(-49) {
+        let mut key = vec![0xa3, 1, 7, 3, 0x38, 0x30, 0x20, 0x59, 7, 0xa0];
+        key.extend_from_slice(&get_cose_bytes(map, -1).unwrap());
+        key
+    } else {
+        let mut key = vec![0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21, 0x58, 0x20];
+        key.extend_from_slice(&get_cose_bytes(map, -2).unwrap());
+        key.extend_from_slice(&[0x22, 0x58, 0x20]);
+        key.extend_from_slice(&get_cose_bytes(map, -3).unwrap());
+        key
+    };
+    if data == expected.as_mut_slice() {
+        Ok(())
+    } else {
+        Err(WebAuthnError::UnsupportedCoseAlgorithm)
+    }
+}
+
 /// Verify a WebAuthn registration ceremony.
 pub fn verify_registration(input: RegistrationInput) -> Result<RegistrationResult, WebAuthnError> {
     // 1. Verify client data
@@ -44,8 +105,9 @@ pub fn verify_registration(input: RegistrationInput) -> Result<RegistrationResul
 
     // 2. Decode attestation object (CBOR)
     let att_obj_bytes = base64url::decode(&input.attestation_object)?;
-    let att_obj: Value = ciborium::from_reader(att_obj_bytes.as_slice())
-        .map_err(|e| WebAuthnError::InvalidInput(format!("invalid attestation object CBOR: {}", e)))?;
+    let att_obj: Value = ciborium::from_reader(att_obj_bytes.as_slice()).map_err(|e| {
+        WebAuthnError::InvalidInput(format!("invalid attestation object CBOR: {}", e))
+    })?;
 
     let att_map = match &att_obj {
         Value::Map(m) => m,
@@ -83,7 +145,9 @@ pub fn verify_registration(input: RegistrationInput) -> Result<RegistrationResul
             Value::Bytes(b) => Some(b.clone()),
             _ => None,
         })
-        .ok_or_else(|| WebAuthnError::InvalidInput("missing authData in attestation object".into()))?;
+        .ok_or_else(|| {
+            WebAuthnError::InvalidInput("missing authData in attestation object".into())
+        })?;
 
     // 3. Parse authenticator data
     let auth_data = authdata::parse_auth_data(&auth_data_bytes)?;
@@ -106,6 +170,13 @@ pub fn verify_registration(input: RegistrationInput) -> Result<RegistrationResul
         .as_ref()
         .ok_or_else(|| WebAuthnError::InvalidInput("no public key in auth data".into()))?
         .clone();
+
+    let credential_key: Value = ciborium::from_reader(cred_public_key_bytes.as_slice())
+        .map_err(|_| WebAuthnError::UnsupportedCoseAlgorithm)?;
+    match &credential_key {
+        Value::Map(map) => validate_registration_key(&cred_public_key_bytes, map)?,
+        _ => return Err(WebAuthnError::UnsupportedCoseAlgorithm),
+    }
 
     // 7. Verify attestation
     match fmt {
@@ -176,6 +247,7 @@ pub fn verify_authentication(
         _ => return Err(WebAuthnError::InvalidInput("COSE key not a map".into())),
     };
 
+    validate_public_key(map, input.legacy_credential_format.as_deref())?;
     let alg = get_cose_int_value(map, cose::COSE_KEY_ALG)
         .ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
 
@@ -196,9 +268,7 @@ pub fn verify_authentication(
         }
         cose::COSE_ALG_MLDSA65 => {
             let pub_key = get_cose_bytes(map, cose::COSE_KEY_PUB)
-                .ok_or_else(|| {
-                    WebAuthnError::InvalidInput("missing pub in COSE key".into())
-                })?;
+                .ok_or_else(|| WebAuthnError::InvalidInput("missing pub in COSE key".into()))?;
 
             mldsa65::verify_mldsa65(
                 &pub_key,
@@ -209,9 +279,7 @@ pub fn verify_authentication(
         }
         cose::COSE_ALG_COMPOSITE_MLDSA65_ES256 => {
             let pub_key = get_cose_bytes(map, cose::COSE_KEY_PUB)
-                .ok_or_else(|| {
-                    WebAuthnError::InvalidInput("missing pub in COSE key".into())
-                })?;
+                .ok_or_else(|| WebAuthnError::InvalidInput("missing pub in COSE key".into()))?;
 
             composite::verify_composite(
                 &pub_key,

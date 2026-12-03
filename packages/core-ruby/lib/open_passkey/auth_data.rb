@@ -34,7 +34,19 @@ module OpenPasskey
           raise WebAuthnError.new("authenticator_data_too_short")
         end
         instance.instance_variable_set(:@credential_id, rest.byteslice(0, cred_id_len))
-        instance.instance_variable_set(:@credential_key, rest.byteslice(cred_id_len..))
+        remaining = rest.byteslice(cred_id_len..)
+        # The public key is one CBOR item; ED extensions follow it.
+        _, key_end = CborDecoder.decode_in_place(remaining, 0)
+        instance.instance_variable_set(:@credential_key, remaining.byteslice(0, key_end))
+        if (instance.flags & 0x80) != 0
+          unless key_end < remaining.bytesize && remaining.getbyte(key_end) >> 5 == 5
+            raise WebAuthnError.new("authenticator_data_trailing_bytes", "Missing extensions map")
+          end
+          _, extension_end = CborDecoder.decode_in_place(remaining, key_end)
+          raise WebAuthnError.new("authenticator_data_trailing_bytes") unless extension_end == remaining.bytesize
+        elsif key_end != remaining.bytesize
+          raise WebAuthnError.new("authenticator_data_trailing_bytes")
+        end
       else
         instance.instance_variable_set(:@credential_id, nil)
         instance.instance_variable_set(:@credential_key, nil)

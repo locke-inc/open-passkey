@@ -1,4 +1,6 @@
+use ciborium::Value;
 use sha2::{Digest, Sha256};
+use std::io::Cursor;
 
 use crate::types::WebAuthnError;
 
@@ -73,7 +75,29 @@ pub fn parse_auth_data(data: &[u8]) -> Result<AuthenticatorData, WebAuthnError> 
             ));
         }
         credential_id = Some(data[55..cred_id_end].to_vec());
-        credential_public_key = Some(data[cred_id_end..].to_vec());
+        // Read exactly one COSE item; signed ED extensions are separate data.
+        let remaining = &data[cred_id_end..];
+        let mut cursor = Cursor::new(remaining);
+        let _: Value = ciborium::from_reader(&mut cursor).map_err(|_| {
+            WebAuthnError::InvalidInput("invalid credential public key CBOR".into())
+        })?;
+        let key_end = cursor.position() as usize;
+        credential_public_key = Some(remaining[..key_end].to_vec());
+        if flags & 0x80 != 0 {
+            let extension: Value = ciborium::from_reader(&mut cursor).map_err(|_| {
+                WebAuthnError::InvalidInput("missing or invalid extensions map".into())
+            })?;
+            if !matches!(extension, Value::Map(_)) {
+                return Err(WebAuthnError::InvalidInput(
+                    "extensions must be a map".into(),
+                ));
+            }
+        }
+        if cursor.position() as usize != remaining.len() {
+            return Err(WebAuthnError::InvalidInput(
+                "authenticator data trailing bytes".into(),
+            ));
+        }
     }
 
     Ok(AuthenticatorData {
@@ -97,10 +121,7 @@ pub fn verify_rp_id_hash(rp_id_hash: &[u8], rp_id: &str) -> Result<(), WebAuthnE
 }
 
 /// Verify flags: UP always required, UV optional.
-pub fn verify_flags(
-    auth_data: &AuthenticatorData,
-    require_uv: bool,
-) -> Result<(), WebAuthnError> {
+pub fn verify_flags(auth_data: &AuthenticatorData, require_uv: bool) -> Result<(), WebAuthnError> {
     if !auth_data.user_present() {
         return Err(WebAuthnError::UserPresenceRequired);
     }

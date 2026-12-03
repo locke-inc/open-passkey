@@ -13,5 +13,7 @@ public class AuthenticationInput
     public required string ClientDataJSON { get; set; }
     public required string AuthenticatorData { get; set; }
     public required string Signature { get; set; }
+    // Set only from audited stored credential provenance.
+    public string? LegacyCredentialFormat { get; set; }
     public bool RequireUserVerification { get; set; }
 }

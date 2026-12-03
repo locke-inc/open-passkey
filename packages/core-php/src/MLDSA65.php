@@ -77,17 +77,15 @@ class MLDSA65
         return PHP_OS_FAMILY === 'Darwin' ? 'liboqs.dylib' : 'liboqs.so';
     }
 
-    public static function verify(string $coseKeyData, string $authData, string $clientDataJSON, string $signature): void
+    public static function verify(string $coseKeyData, string $authData, string $clientDataJSON, string $signature, bool $legacy = false): void
     {
-        self::init();
-
         $map = CborDecoder::decode($coseKeyData);
 
         $kty = $map[1] ?? null;
         $alg = $map[3] ?? null;
         $pub = $map[-1] ?? null;
 
-        if ($kty !== Cose::KTY_MLDSA || $alg !== Cose::ALG_MLDSA65) {
+        if ($kty !== ($legacy ? 8 : Cose::KTY_MLDSA) || $alg !== Cose::ALG_MLDSA65 || array_key_exists(-2, $map)) {
             throw new WebAuthnException('unsupported_cose_algorithm');
         }
 

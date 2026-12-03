@@ -19,10 +19,15 @@ public class Stores {
         long signCount,
         String userId,
         byte[] prfSalt,
-        boolean prfSupported
+        boolean prfSupported,
+        String legacyCredentialFormat
     ) {
+        public StoredCredential(byte[] credentialId, byte[] publicKeyCose, long signCount,
+                String userId, byte[] prfSalt, boolean prfSupported) {
+            this(credentialId, publicKeyCose, signCount, userId, prfSalt, prfSupported, null);
+        }
         public StoredCredential withSignCount(long newSignCount) {
-            return new StoredCredential(credentialId, publicKeyCose, newSignCount, userId, prfSalt, prfSupported);
+            return new StoredCredential(credentialId, publicKeyCose, newSignCount, userId, prfSalt, prfSupported, legacyCredentialFormat);
         }
     }
 

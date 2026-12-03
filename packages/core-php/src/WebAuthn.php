@@ -28,6 +28,8 @@ class WebAuthn
         AuthData::verifyRpIdHash($pad->rpIdHash, $rpId);
         AuthData::checkFlags($pad->flags, $requireUserVerification);
 
+        Cose::validateRegistrationKey($pad->credentialKey);
+
         if ($att['fmt'] === 'packed') {
             Packed::verify($att['attStmt'], $att['authData'], $clientDataJSONRaw, $pad->credentialKey);
         }
@@ -55,6 +57,7 @@ class WebAuthn
         string $authenticatorData,
         string $signature,
         bool $requireUserVerification = false,
+        ?string $legacyCredentialFormat = null,
     ): AuthenticationResult {
         $clientDataJSONRaw = ClientData::verify(
             $clientDataJSON,
@@ -72,7 +75,7 @@ class WebAuthn
 
         $sigBytes = Base64Url::decode($signature);
 
-        Signature::verify($storedPublicKeyCose, $authDataRaw, $clientDataJSONRaw, $sigBytes);
+        Signature::verify($storedPublicKeyCose, $authDataRaw, $clientDataJSONRaw, $sigBytes, $legacyCredentialFormat);
 
         if ($storedSignCount > 0 && $pad->signCount <= $storedSignCount) {
             throw new WebAuthnException('sign_count_rollback');

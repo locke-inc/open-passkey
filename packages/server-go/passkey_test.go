@@ -104,6 +104,10 @@ func TestBeginRegistration_Success(t *testing.T) {
 	}
 
 	resp := decodeResponse(t, w)
+	params := resp["pubKeyCredParams"].([]any)
+	if len(params) != 2 || params[0].(map[string]any)["alg"] != float64(-49) || params[1].(map[string]any)["alg"] != float64(-7) {
+		t.Fatalf("unexpected algorithm offer: %v", params)
+	}
 	if resp["challenge"] == nil || resp["challenge"] == "" {
 		t.Error("response missing challenge")
 	}

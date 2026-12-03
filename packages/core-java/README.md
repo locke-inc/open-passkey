@@ -72,7 +72,7 @@ try {
 |-----------|----------|-------|
 | ES256 (ECDSA P-256) | -7 | Classical, all browsers |
 | ML-DSA-65 | -49 | Post-quantum, FIPS 204 |
-| ML-DSA-65-ES256 | -52 | Composite hybrid PQ |
+| ML-DSA-65-ES256 | -52 | Legacy private format; explicit stored provenance required |
 
 ## Attestation Formats
 
@@ -97,3 +97,7 @@ mvn test
 ## License
 
 MIT
+
+## Algorithm migration
+
+New registration uses RFC 9964 ML-DSA-65 (`alg=-49`, AKP `kty=7`, raw public key at `-1`) or ES256. Historical Open Passkey `kty=8` ML-DSA and `kty=9`/`-52` composite encodings are nonstandard and require explicit trusted per-credential provenance for authentication. IANA `-52` is classical ESP512. Do not relabel original key bytes. See [the migration guide](../../docs/ALGORITHM_MIGRATION.md) for inventory and re-enrollment.

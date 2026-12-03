@@ -3,6 +3,8 @@
 import hashlib
 import hmac
 import struct
+import io
+import cbor2
 from dataclasses import dataclass
 
 from .errors import RPIDMismatchError
@@ -54,7 +56,16 @@ def parse_authenticator_data(auth_data: bytes, expect_cred_data: bool) -> Parsed
 
         result.credential_id = auth_data[offset:offset + cred_id_len]
         offset += cred_id_len
-        result.credential_key = auth_data[offset:]
+        # A signed extension map follows the credential key when ED is set.
+        stream = io.BytesIO(auth_data[offset:])
+        cbor2.load(stream)
+        key_length = stream.tell()
+        result.credential_key = auth_data[offset:offset + key_length]
+        if flags & 0x80:
+            if not isinstance(cbor2.load(stream), dict):
+                raise ValueError("invalid_authenticator_extensions")
+        if stream.tell() != len(auth_data) - offset:
+            raise ValueError("unexpected_authenticator_data")
 
     return result
 

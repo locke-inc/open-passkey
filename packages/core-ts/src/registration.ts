@@ -5,6 +5,7 @@ import { verifyClientData } from "./clientdata.js";
 import { parseAuthenticatorData, verifyRPIdHash } from "./authdata.js";
 import {
   COSE_ALG_ES256,
+  validateRegistrationPublicKey,
 } from "./cose.js";
 import {
   UserPresenceRequiredError,
@@ -103,6 +104,8 @@ export function verifyRegistration(
   if ((parsed.flags & 0x08) === 0 && (parsed.flags & 0x10) !== 0) {
     throw new InvalidBackupStateError();
   }
+
+  validateRegistrationPublicKey(parsed.credentialKey!);
 
   // Verify attestation statement (none carries nothing to verify).
   // Same-documented policy for every x5c format: signatures verify with

@@ -9,14 +9,14 @@ module OpenPasskey
     ALGORITHM_NAME = "ML-DSA-65"
 
     class << self
-      def verify(cose_key_data, auth_data, client_data_json, signature)
+      def verify(cose_key_data, auth_data, client_data_json, signature, legacy = false)
         map = CborDecoder.decode(cose_key_data)
 
         kty = map[1]
         alg = map[3]
         pub = map[-1]
 
-        unless kty == Cose::KTY_MLDSA && alg == Cose::ALG_MLDSA65
+        unless kty == (legacy ? 8 : Cose::KTY_MLDSA) && alg == Cose::ALG_MLDSA65 && !map.key?(-2)
           raise WebAuthnError.new("unsupported_cose_algorithm")
         end
 

@@ -86,6 +86,8 @@ pub struct AuthenticationInput {
     pub rp_id: String,
     pub stored_public_key_cose: String,
     pub stored_sign_count: u32,
+    /// Set only from audited stored credential provenance.
+    pub legacy_credential_format: Option<String>,
     pub require_user_verification: bool,
 }
 

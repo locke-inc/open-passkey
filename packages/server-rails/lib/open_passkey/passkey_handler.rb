@@ -38,7 +38,6 @@ module OpenPasskey
           displayName: username
         },
         pubKeyCredParams: [
-          { type: "public-key", alg: -52 },
           { type: "public-key", alg: -49 },
           { type: "public-key", alg: -7 }
         ],
@@ -176,6 +175,7 @@ module OpenPasskey
           expected_origin: @config.origin,
           stored_public_key_cose: stored.public_key_cose,
           stored_sign_count: stored.sign_count,
+          legacy_credential_format: stored.legacy_credential_format,
           client_data_json: response["clientDataJSON"] || "",
           authenticator_data: response["authenticatorData"] || "",
           signature: response["signature"] || ""

@@ -5,8 +5,8 @@ import java.security.PublicKey;
 import java.util.Arrays;
 
 /**
- * ML-DSA-65-ES256 composite (hybrid PQ) signature verification.
- * COSE alg -52, per draft-ietf-jose-pq-composite-sigs.
+ * Historical Open Passkey composite signature verification (migration only).
+ * Historical alg -52 conflicts with IANA ESP512; this is not a standard composite profile.
  */
 public final class Composite {
     private Composite() {}

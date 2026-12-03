@@ -41,7 +41,23 @@ class AuthData
                 throw new WebAuthnException('authenticator_data_too_short');
             }
             $instance->credentialId = substr($rest, 0, $credIdLen);
-            $instance->credentialKey = substr($rest, $credIdLen);
+            $remaining = substr($rest, $credIdLen);
+            // The public key is one CBOR item; ED extensions follow it.
+            $keyEnd = null;
+            CborDecoder::decodeInPlace($remaining, 0, $keyEnd);
+            $instance->credentialKey = substr($remaining, 0, $keyEnd);
+            if (($instance->flags & 0x80) !== 0) {
+                if ($keyEnd >= strlen($remaining) || (ord($remaining[$keyEnd]) >> 5) !== 5) {
+                    throw new WebAuthnException('authenticator_data_trailing_bytes', 'Missing extensions map');
+                }
+                $extensionEnd = null;
+                CborDecoder::decodeInPlace($remaining, $keyEnd, $extensionEnd);
+                if ($extensionEnd !== strlen($remaining)) {
+                    throw new WebAuthnException('authenticator_data_trailing_bytes');
+                }
+            } elseif ($keyEnd !== strlen($remaining)) {
+                throw new WebAuthnException('authenticator_data_trailing_bytes');
+            }
         } else {
             $instance->credentialId = null;
             $instance->credentialKey = null;

@@ -30,7 +30,8 @@ RSpec.describe "Hybrid authentication vectors" do
         stored_sign_count: input["storedSignCount"].to_i,
         client_data_json: response["clientDataJSON"],
         authenticator_data: response["authenticatorData"],
-        signature: response["signature"]
+        signature: response["signature"],
+        legacy_credential_format: "open-passkey-composite-v0" # Known historical fixture provenance.
       )
 
       if expected["signCount"]
@@ -46,7 +47,8 @@ RSpec.describe "Hybrid authentication vectors" do
           stored_sign_count: input["storedSignCount"].to_i,
           client_data_json: response["clientDataJSON"],
           authenticator_data: response["authenticatorData"],
-          signature: response["signature"]
+          signature: response["signature"],
+        legacy_credential_format: "open-passkey-composite-v0" # Known historical fixture provenance.
         )
       }.to raise_error(OpenPasskey::WebAuthnError) { |e|
         expect(e.code).to eq(expected["error"])

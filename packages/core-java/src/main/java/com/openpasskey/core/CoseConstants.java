@@ -8,7 +8,7 @@ public final class CoseConstants {
 
     // Key types
     public static final int KTY_EC2 = 2;
-    public static final int KTY_MLDSA = 8;
+    public static final int KTY_MLDSA = 7;
     public static final int KTY_COMPOSITE = 9;
 
     // Algorithms

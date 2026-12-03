@@ -99,6 +99,8 @@ public final class WebAuthn {
                     "BS flag set without BE flag");
         }
 
+        validateRegistrationKey(parsed.coseKeyBytes);
+
         // 9. Verify packed attestation if present
         if ("packed".equals(fmt) && attStmt != null) {
             byte[] clientDataHash = AuthData.sha256(clientDataJSONRaw);
@@ -175,6 +177,7 @@ public final class WebAuthn {
         // 7. Verify signature
         byte[] storedKeyCoseBytes = Base64Url.decode(input.getStoredPublicKeyCose());
         Map<Object, Object> coseKey = parseCoseKey(storedKeyCoseBytes);
+        validatePublicKey(coseKey, input.getLegacyCredentialFormat());
         int alg = ((Number) coseKey.get(CoseConstants.LABEL_ALG)).intValue();
 
         byte[] clientDataHash = AuthData.sha256(clientDataJSONRaw);
@@ -258,6 +261,38 @@ public final class WebAuthn {
             throw new WebAuthnException("unsupported_cose_algorithm",
                     "Failed to decode COSE key CBOR: " + e.getMessage());
         }
+    }
+
+    private static void validateRegistrationKey(byte[] data) throws WebAuthnException {
+        Map<Object, Object> key = parseCoseKey(data);
+        validatePublicKey(key, null);
+        byte[] expected;
+        if (Integer.valueOf(-49).equals(key.get(3))) {
+            expected = concat(new byte[]{(byte)0xa3, 1, 7, 3, 0x38, 0x30, 0x20, 0x59, 7, (byte)0xa0}, (byte[]) key.get(-1));
+        } else {
+            expected = concat(concat(new byte[]{(byte)0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21, 0x58, 0x20}, (byte[]) key.get(-2)), concat(new byte[]{0x22, 0x58, 0x20}, (byte[]) key.get(-3)));
+        }
+        if (!java.util.Arrays.equals(data, expected))
+            throw new WebAuthnException("unsupported_cose_algorithm", "Noncanonical credential public key");
+    }
+
+    static void validatePublicKey(Map<Object, Object> key, String legacyFormat) throws WebAuthnException {
+        Object kty = key.get(1), alg = key.get(3), pub = key.get(-1);
+        boolean valid = false;
+        if (legacyFormat != null) {
+            int expectedKty = "open-passkey-mldsa65-v0".equals(legacyFormat) ? 8 : 9;
+            int expectedAlg = expectedKty == 8 ? -49 : -52;
+            int size = expectedKty == 8 ? 1952 : 2017;
+            valid = ("open-passkey-mldsa65-v0".equals(legacyFormat) || "open-passkey-composite-v0".equals(legacyFormat))
+                && Integer.valueOf(expectedKty).equals(kty) && Integer.valueOf(expectedAlg).equals(alg)
+                && pub instanceof byte[] && ((byte[]) pub).length == size && !key.containsKey(-2);
+        } else if (Integer.valueOf(7).equals(kty) && Integer.valueOf(-49).equals(alg)) {
+            valid = pub instanceof byte[] && ((byte[]) pub).length == 1952 && !key.containsKey(-2);
+        } else if (Integer.valueOf(2).equals(kty) && Integer.valueOf(-7).equals(alg) && Integer.valueOf(1).equals(pub)) {
+            valid = key.get(-2) instanceof byte[] && ((byte[]) key.get(-2)).length == 32
+                && key.get(-3) instanceof byte[] && ((byte[]) key.get(-3)).length == 32 && !key.containsKey(-4);
+        }
+        if (!valid) throw new WebAuthnException("unsupported_cose_algorithm", "Invalid credential public key profile");
     }
 
     private static byte[] concat(byte[] a, byte[] b) {

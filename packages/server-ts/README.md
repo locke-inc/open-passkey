@@ -68,7 +68,7 @@ import type { ChallengeStore, CredentialStore } from "@open-passkey/server";
 |-----------|----------|-------|
 | ES256 (ECDSA P-256) | -7 | Classical, all browsers |
 | ML-DSA-65 (Dilithium3) | -49 | Post-quantum, FIPS 204 |
-| ML-DSA-65-ES256 (composite) | -52 | Hybrid PQ |
+| Historical composite (existing only) | historical -52 | Nonstandard; explicit stored provenance required |
 
 ## Related Packages
 
@@ -84,3 +84,7 @@ import type { ChallengeStore, CredentialStore } from "@open-passkey/server";
 ## License
 
 MIT
+
+## Algorithm migration
+
+New registrations accept ES256 or ML-DSA-65 with RFC 9964 AKP `kty=7` (alg `-49`, public bytes at `-1`). Historical `kty=8` ML-DSA and `kty=9`/`-52` composite keys require explicit per-credential provenance for authentication. IANA `-52` means classical ESP512. Do not relabel stored bytes or infer provenance from algorithm identifiers. See [migration and inventory](../../docs/ALGORITHM_MIGRATION.md).

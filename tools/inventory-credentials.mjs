@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+// Read a trusted credential-store export; never mutate credential bytes or infer legacy provenance.
+// Build core-ts first: npm run build --prefix packages/core-ts
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { decode } from '../packages/core-ts/node_modules/cbor-x/index.js';
+import { validateCredentialPublicKey, validateRegistrationPublicKey } from '../packages/core-ts/dist/cose.js';
+
+export function inventoryCredential(record) {
+  record = record && typeof record === 'object' ? record : {};
+  const result = {
+    credentialId: record.credentialId ?? null,
+    classification: 'unknown',
+    assurance: 'encoding-only',
+    verifierPolicy: record.verifierPolicy ?? 'unknown',
+    legacyCredentialFormat: record.legacyCredentialFormat ?? null,
+    enrollmentProvenance: record.enrollmentProvenance ?? null,
+  };
+  try {
+    if (typeof record.publicKeyCose !== 'string' || !/^[A-Za-z0-9_-]+$/.test(record.publicKeyCose)) throw Error('invalid publicKeyCose');
+    const bytes = Buffer.from(record.publicKeyCose, 'base64url');
+    if (bytes.toString('base64url') !== record.publicKeyCose) throw Error('noncanonical base64url');
+    result.publicKeyCoseSha256 = createHash('sha256').update(bytes).digest('hex');
+    const key = decode(bytes);
+    result.alg = Number.isSafeInteger(key?.['3']) ? key['3'] : null;
+    result.kty = Number.isSafeInteger(key?.['1']) ? key['1'] : null;
+    validateCredentialPublicKey(bytes, record.legacyCredentialFormat);
+    if (record.legacyCredentialFormat) {
+      // This annotation must come from independently established deployment/enrollment records.
+      if (!record.enrollmentProvenance) throw Error('legacy provenance evidence missing');
+      result.classification = 'legacy-nonstandard';
+      result.action = 're-enroll; retain original encoding';
+    } else {
+      // Duplicate/optional/noncanonical fields are not standard WebAuthn credential encodings.
+      validateRegistrationPublicKey(bytes);
+      result.classification = result.alg === -49 ? 'standard-mldsa65-encoding' : 'classical-es256';
+    }
+  } catch {
+    result.action = 'investigate provenance; do not count as post-quantum';
+  }
+  return result;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const records = JSON.parse(readFileSync(process.argv[2] ?? 0, 'utf8'));
+  if (!Array.isArray(records)) throw Error('Expected JSON array of credential-store records');
+  const credentials = records.map(inventoryCredential);
+  const counts = {};
+  for (const row of credentials) counts[row.classification] = (counts[row.classification] ?? 0) + 1;
+  process.stdout.write(JSON.stringify({ schemaVersion: 1, scope: 'provided credential-store export only', counts, credentials }, null, 2) + '\n');
+}

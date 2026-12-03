@@ -44,6 +44,8 @@ jobs:
         run: cd packages/sdk-js && npm ci && npm run build
       - name: Test sdk-js
         run: cd packages/sdk-js && npm test
+      - name: Check credential inventory and browser bundles
+        run: node --test tools/inventory-credentials.test.mjs && node scripts/sync-sdk-bundles.mjs
       - name: Test server-ts
         run: cd packages/server-ts && npm ci && npm test
       - name: Test angular

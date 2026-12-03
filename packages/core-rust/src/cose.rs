@@ -5,7 +5,7 @@ pub const COSE_ALG_COMPOSITE_MLDSA65_ES256: i128 = -52;
 
 /// COSE key type identifiers
 pub const COSE_KTY_EC2: i128 = 2;
-pub const COSE_KTY_MLDSA: i128 = 8;
+pub const COSE_KTY_MLDSA: i128 = 7;
 pub const COSE_KTY_COMPOSITE: i128 = 9;
 
 /// COSE key labels

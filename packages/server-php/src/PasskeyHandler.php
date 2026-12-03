@@ -45,7 +45,6 @@ class PasskeyHandler
                 'displayName' => $username,
             ],
             'pubKeyCredParams' => [
-                ['type' => 'public-key', 'alg' => -52],
                 ['type' => 'public-key', 'alg' => -49],
                 ['type' => 'public-key', 'alg' => -7],
             ],
@@ -200,6 +199,7 @@ class PasskeyHandler
                 expectedOrigin: $this->config->origin,
                 storedPublicKeyCose: $stored->publicKeyCose,
                 storedSignCount: $stored->signCount,
+                legacyCredentialFormat: $stored->legacyCredentialFormat,
                 clientDataJSON: $response['clientDataJSON'] ?? '',
                 authenticatorData: $response['authenticatorData'] ?? '',
                 signature: $response['signature'] ?? '',

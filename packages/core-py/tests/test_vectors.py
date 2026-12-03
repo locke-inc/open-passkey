@@ -17,7 +17,7 @@ def load_vectors(filename):
 
 # --- Registration vectors ---
 
-@pytest.mark.parametrize("vector", load_vectors("registration.json"), ids=lambda v: v["name"])
+@pytest.mark.parametrize("vector", load_vectors("registration.json") + load_vectors("mldsa65_registration.json"), ids=lambda v: v["name"])
 def test_registration(vector):
     inp = vector["input"]
     credential = inp["credential"]
@@ -55,7 +55,7 @@ def test_registration(vector):
 
 # --- Authentication vectors ---
 
-@pytest.mark.parametrize("vector", load_vectors("authentication.json"), ids=lambda v: v["name"])
+@pytest.mark.parametrize("vector", load_vectors("authentication.json") + load_vectors("mldsa65_authentication.json"), ids=lambda v: v["name"])
 def test_authentication(vector):
     inp = vector["input"]
     credential = inp["credential"]
@@ -108,6 +108,7 @@ def test_hybrid_authentication(vector):
             client_data_json=response["clientDataJSON"],
             authenticator_data=response["authenticatorData"],
             signature=response["signature"],
+            legacy_credential_format="open-passkey-composite-v0", # Known historical fixture provenance.
         )
 
         if "signCount" in vector["expected"]:
@@ -123,5 +124,6 @@ def test_hybrid_authentication(vector):
                 client_data_json=response["clientDataJSON"],
                 authenticator_data=response["authenticatorData"],
                 signature=response["signature"],
+            legacy_credential_format="open-passkey-composite-v0", # Known historical fixture provenance.
             )
         assert exc_info.value.code == vector["expected"]["error"]

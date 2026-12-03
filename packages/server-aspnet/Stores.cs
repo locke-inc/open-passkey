@@ -12,6 +12,7 @@ public record StoredCredential
     public string UserId { get; init; } = "";
     public byte[]? PrfSalt { get; init; }
     public bool PrfSupported { get; init; }
+    public string? LegacyCredentialFormat { get; init; } // Audited provenance only.
 }
 
 // --- Challenge store interface ---

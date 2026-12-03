@@ -1,6 +1,8 @@
 package com.openpasskey.core;
 
 import java.nio.ByteBuffer;
+import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
@@ -17,7 +19,7 @@ public final class AuthData {
         public final int flags;           // 1 byte
         public final int signCount;       // 4 bytes big-endian
         public final byte[] credentialId; // variable length (only if AT flag set)
-        public final byte[] coseKeyBytes; // remaining bytes (only if AT flag set)
+        public final byte[] coseKeyBytes; // exactly one COSE map (only if AT flag set)
 
         public Parsed(byte[] rpIdHash, int flags, int signCount,
                       byte[] credentialId, byte[] coseKeyBytes) {
@@ -60,7 +62,23 @@ public final class AuthData {
                         "Authenticator data too short for credential ID");
             }
             credentialId = Arrays.copyOfRange(authData, 55, credIdEnd);
-            coseKeyBytes = Arrays.copyOfRange(authData, credIdEnd, authData.length);
+            byte[] remaining = Arrays.copyOfRange(authData, credIdEnd, authData.length);
+            try (var parser = new CBORFactory().createParser(remaining)) {
+                if (parser.nextToken() != JsonToken.START_OBJECT)
+                    throw new IllegalArgumentException("Credential key is not a map");
+                parser.skipChildren();
+                int keyLength = (int) parser.getCurrentLocation().getByteOffset();
+                coseKeyBytes = Arrays.copyOfRange(remaining, 0, keyLength);
+                if ((flags & 0x80) != 0) {
+                    if (parser.nextToken() != JsonToken.START_OBJECT)
+                        throw new IllegalArgumentException("Extensions are not a map");
+                    parser.skipChildren();
+                }
+                if (parser.nextToken() != null)
+                    throw new IllegalArgumentException("Trailing authenticator data");
+            } catch (Exception e) {
+                throw new WebAuthnException("invalid_authenticator_data", e.getMessage());
+            }
         }
 
         return new Parsed(rpIdHash, flags, signCount, credentialId, coseKeyBytes);

@@ -8,7 +8,8 @@
  * Supported algorithms:
  * - ES256 (ECDSA P-256, COSE alg -7) — classical, widely supported
  * - ML-DSA-65 (FIPS 204 / Dilithium3, COSE alg -49) — post-quantum
- * - ML-DSA-65-ES256 (composite, COSE alg -52) — hybrid PQ, draft-ietf-jose-pq-composite-sigs
+ * Legacy Open Passkey composite verification requires explicit stored provenance.
+ * Its -52 identifier conflicts with IANA ESP512.
  */
 
 export { verifyRegistration } from "./registration.js";
@@ -19,6 +20,7 @@ export type { AndroidKeyDescription } from "./android-key.js";
 export type {
   RegistrationInput,
   RegistrationResult,
+  LegacyCredentialFormat,
   AuthenticationInput,
   AuthenticationResult,
 } from "./types.js";

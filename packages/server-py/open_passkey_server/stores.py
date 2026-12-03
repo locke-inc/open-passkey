@@ -20,6 +20,7 @@ class StoredCredential:
     user_id: str
     prf_salt: bytes | None = None
     prf_supported: bool = False
+    legacy_credential_format: str | None = None # Audited server-side provenance only.
 
 
 class ChallengeStore(ABC):

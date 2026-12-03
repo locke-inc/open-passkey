@@ -87,7 +87,6 @@ public class PasskeyService {
             "displayName", username
         ));
         options.put("pubKeyCredParams", List.of(
-            Map.of("type", "public-key", "alg", -52),
             Map.of("type", "public-key", "alg", -49),
             Map.of("type", "public-key", "alg", -7)
         ));
@@ -226,7 +225,7 @@ public class PasskeyService {
             response.get("authenticatorData"),
             response.get("signature"),
             false
-        ));
+        ).withLegacyCredentialFormat(stored.legacyCredentialFormat()));
 
         credentialStore.update(stored.withSignCount(result.getSignCount()));
 

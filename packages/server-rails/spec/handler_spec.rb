@@ -21,9 +21,9 @@ RSpec.describe OpenPasskey::PasskeyHandler do
       expect(options[:rp][:id]).to eq("example.com")
       expect(options[:rp][:name]).to eq("Example")
       expect(options[:user][:name]).to eq("alice")
-      expect(options[:pubKeyCredParams].length).to eq(3)
-      expect(options[:pubKeyCredParams][0][:alg]).to eq(-52)
-      expect(options[:pubKeyCredParams][2][:alg]).to eq(-7)
+      expect(options[:pubKeyCredParams].length).to eq(2)
+      expect(options[:pubKeyCredParams][0][:alg]).to eq(-49)
+      expect(options[:pubKeyCredParams][1][:alg]).to eq(-7)
     end
 
     it "raises on empty userId" do

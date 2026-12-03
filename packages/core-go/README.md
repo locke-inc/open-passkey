@@ -82,7 +82,7 @@ if err != nil {
 |----------|----------|-----------|
 | `AlgES256` | -7 | ECDSA P-256 (classical) |
 | `AlgMLDSA65` | -49 | ML-DSA-65 / FIPS 204 (post-quantum) |
-| `AlgCompositeMLDSA65ES256` | -52 | ML-DSA-65 + ES256 hybrid (draft-ietf-jose-pq-composite-sigs) |
+| `AlgCompositeMLDSA65ES256` | -52 | Legacy private composite only; -52 is IANA ESP512 |
 
 ### Attestation
 
@@ -111,3 +111,7 @@ Tests run against shared JSON vectors in `spec/vectors/`.
 ## License
 
 MIT
+
+## Algorithm migration
+
+New registrations accept ES256 or ML-DSA-65 with RFC 9964 AKP `kty=7` (alg `-49`, public bytes at `-1`). Historical `kty=8` ML-DSA and `kty=9`/`-52` composite keys require explicit per-credential provenance for authentication. IANA `-52` means classical ESP512. Do not relabel stored bytes or infer provenance from algorithm identifiers. See [migration and inventory](../../docs/ALGORITHM_MIGRATION.md).
