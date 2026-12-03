@@ -2,7 +2,9 @@
 
 Prepared 2026-12-03. Merge, registry publication, downstream rebuild and production
 deployment are separate decisions. No production inventory or migration has run.
-The owner confirmed no trusted credential export exists yet.
+The owner confirmed no trusted credential export exists yet. Dependency
+corrections in this plan reached main with merged #99; PR #105 now contains the
+inventory tooling and rollout plan only.
 
 ## Evidence and inventory
 
@@ -15,7 +17,7 @@ audit tooling on Python 3.12 while scanning each original test environment.
 Neither audit is suppressed. Refer to the exact-head GitHub checks for the
 current merge decision, including Ruby/Rails and end-to-end tests.
 
-Gateway source review: `postgres/credentials.go` stores/loads COSE bytes but
+Gateway source review, refreshed against main `4f0b68f`: `postgres/credentials.go` stores/loads COSE bytes but
 does not round-trip `LegacyCredentialFormat`, enrollment provenance or backup
 eligibility. `postgres/migrate.go` has no columns for those fields. Its ordinary
 CSV exporter omits COSE bytes, so that CSV cannot classify keys. Timestamp or
@@ -63,10 +65,14 @@ Go server follow-up and Gateway field can pin verified registration BE and rejec
 later changes. Keep historical unknown values nullable; do not infer provenance
 or historical backup state from a numeric algorithm ID.
 
-Gateway's `go.mod` replaces both Open Passkey modules with sibling source paths:
-a workspace rebuild can adopt #104 without any package publication. Capture the
-actual build inputs and pin a patched Go toolchain; merging is not proof that
-downstream rebuilds are held. Coordinate any automatic downstream rebuild jobs.
+Gateway main `4f0b68f` now replaces both Open Passkey modules with checked-in
+`third_party` snapshots. The earlier local checkout used sibling paths; that
+observation is superseded by the remote refresh. Its `build/dependencies.env`
+and source manifest pin the shipped verifier independently of npm releases.
+Update/review the snapshot and SDK digests together and build with patched Go.
+Gateway's `.github/workflows/deploy.yml` deploys after a successful push to
+main: **merging its rollout PR triggers deployment**. Keep that PR draft until
+the inventory, staging/recovery checks and owner rollout decision are complete.
 
 Gateway's `public/index.html` still invokes `vault.persistKey()` after login and
 `Vault.restore()` with an existing session. `public/passkey.js` is an older SDK.
