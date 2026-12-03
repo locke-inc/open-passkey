@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 concurrency:
   group: ${{ github.ref }}
@@ -50,20 +49,29 @@ jobs:
         run: cd packages/server-ts && npm ci && npm test
       - name: Test angular
         run: cd packages/angular && npm ci && npm test
+      - name: Audit Angular tooling
+        run: |
+          cd packages/angular && npm audit && npm run build
+          cd ../../examples/angular && npm ci && npm audit && npx ng build
       - name: Audit core-ts
         run: |
           for i in 1 2 3; do
-            if (cd packages/core-ts && npm audit --omit=dev); then
+            if (cd packages/core-ts && npm audit); then
               break
             elif [ "$i" -eq 3 ]; then
               exit 1
             fi
             sleep 20
           done
+      - name: Audit authenticator, server and e2e tooling
+        run: |
+          cd packages/authenticator-ts && npm audit
+          cd ../server-ts && npm audit
+          cd ../../tests/e2e && npm ci && npm audit
       - name: Audit sdk-js
         run: |
           for i in 1 2 3; do
-            if (cd packages/sdk-js && npm audit --omit=dev); then
+            if (cd packages/sdk-js && npm audit); then
               break
             elif [ "$i" -eq 3 ]; then
               exit 1

@@ -64,15 +64,14 @@ export async function runFullCeremony(baseUrl: string, origin: string) {
     .filter((alg: number) => alg === -7); // Use ES256 for E2E (universally supported)
 
   const createResult = await createCredential({
-      ceremony: { userPresent: true, userVerified: true, backupEligible: true, backupState: true },
-    rpId: regOptions.rp.id,
+    ceremony: VERIFIED_SYNCED_CEREMONY,
+      rpId: regOptions.rp.id,
     rpName: regOptions.rp.name,
     userId: base64urlDecode(regOptions.user.id),
     userName: username,
     challenge: base64urlDecode(regOptions.challenge),
     origin,
     algorithms,
-    ceremony: VERIFIED_SYNCED_CEREMONY,
   });
 
   // Step 3: Finish registration
@@ -107,12 +106,11 @@ export async function runFullCeremony(baseUrl: string, origin: string) {
 
   // Step 5: Create assertion with software authenticator
   const assertionResult = await getAssertion({
-      ceremony: { userPresent: true, userVerified: true, backupEligible: true, backupState: true },
-    rpId: authOptions.rpId,
+    ceremony: VERIFIED_SYNCED_CEREMONY,
+      rpId: authOptions.rpId,
     challenge: base64urlDecode(authOptions.challenge),
     origin,
     credential: createResult.credential,
-    ceremony: VERIFIED_SYNCED_CEREMONY,
   });
 
   // Step 6: Finish authentication
@@ -157,8 +155,8 @@ export async function runDiscoverableCeremony(baseUrl: string, origin: string) {
     .filter((alg: number) => alg === -7);
 
   const createResult = await createCredential({
-      ceremony: { userPresent: true, userVerified: true, backupEligible: true, backupState: true },
-    rpId: regOptions.rp.id,
+    ceremony: VERIFIED_SYNCED_CEREMONY,
+      rpId: regOptions.rp.id,
     rpName: regOptions.rp.name,
     userId: base64urlDecode(regOptions.user.id),
     userName: username,
@@ -192,8 +190,8 @@ export async function runDiscoverableCeremony(baseUrl: string, origin: string) {
   ).toBeUndefined();
 
   const assertionResult = await getAssertion({
-      ceremony: { userPresent: true, userVerified: true, backupEligible: true, backupState: true },
-    rpId: authOptions.rpId,
+    ceremony: VERIFIED_SYNCED_CEREMONY,
+      rpId: authOptions.rpId,
     challenge: base64urlDecode(authOptions.challenge),
     origin,
     credential: createResult.credential,
@@ -239,15 +237,14 @@ export async function runInvalidAuthTest(baseUrl: string, origin: string) {
     .filter((alg: number) => alg === -7);
 
   const createResult = await createCredential({
-      ceremony: { userPresent: true, userVerified: true, backupEligible: true, backupState: true },
-    rpId: regOptions.rp.id,
+    ceremony: VERIFIED_SYNCED_CEREMONY,
+      rpId: regOptions.rp.id,
     rpName: regOptions.rp.name,
     userId: base64urlDecode(regOptions.user.id),
     userName: username,
     challenge: base64urlDecode(regOptions.challenge),
     origin,
     algorithms,
-    ceremony: VERIFIED_SYNCED_CEREMONY,
   });
 
   await post(baseUrl, "/passkey/register/finish", {
@@ -266,12 +263,11 @@ export async function runInvalidAuthTest(baseUrl: string, origin: string) {
 
   // Create a valid assertion
   const assertionResult = await getAssertion({
-      ceremony: { userPresent: true, userVerified: true, backupEligible: true, backupState: true },
-    rpId: authOptions.rpId,
+    ceremony: VERIFIED_SYNCED_CEREMONY,
+      rpId: authOptions.rpId,
     challenge: base64urlDecode(authOptions.challenge),
     origin,
     credential: createResult.credential,
-    ceremony: VERIFIED_SYNCED_CEREMONY,
   });
 
   // Tamper with the signature (flip a byte)
