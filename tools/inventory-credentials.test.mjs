@@ -1,17 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, symlinkSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { inventoryCredential } from './inventory-credentials.mjs';
 
 const vectors = JSON.parse(readFileSync(new URL('../spec/vectors/mldsa65_authentication.json', import.meta.url)));
 const hybrid = JSON.parse(readFileSync(new URL('../spec/vectors/hybrid_authentication.json', import.meta.url)));
 
 test('classify complete standard encoding, preserve original bytes, report unknown verifier policy', () => {
-  const record = { publicKeyCose: vectors.vectors[0].input.storedPublicKeyCose };
+  const record = { legacyCredentialFormat: null, rpId: 'tenant.example', enrolledAt: '2026-12-03T00:00:00Z', publicKeyCose: vectors.vectors[0].input.storedPublicKeyCose };
   const original = JSON.stringify(record);
   const row = inventoryCredential(record);
   assert.equal(row.classification, 'standard-mldsa65-encoding');
   assert.equal(row.verifierPolicy, 'unknown');
+  assert.equal(row.rpId, record.rpId);
+  assert.equal(row.enrolledAt, record.enrolledAt);
   assert.equal(JSON.stringify(record), original);
 });
 
@@ -37,4 +43,19 @@ test('malformed key is unknown rather than inferred from algorithm', () => {
   const unknown = inventoryCredential({ publicKeyCose: hugeAlgorithm.toString('base64url') });
   assert.equal(unknown.classification, 'unknown');
   assert.doesNotThrow(() => JSON.stringify(unknown));
+});
+
+
+test('CLI classifies Gateway JSON through a symlinked entrypoint', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'passkey-inventory-cli-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const alias = join(dir, 'inventory.mjs');
+  symlinkSync(fileURLToPath(new URL('./inventory-credentials.mjs', import.meta.url)), alias);
+  const row = { credentialId: 'test', rpId: 'tenant.example', legacyCredentialFormat: null,
+    enrollmentProvenance: null, verifierPolicy: 'unknown',
+    publicKeyCose: vectors.vectors[0].input.storedPublicKeyCose };
+  const report = JSON.parse(execFileSync(process.execPath, [alias], { input: JSON.stringify([row]), encoding: 'utf8' }));
+  assert.deepEqual(report.counts, { 'standard-mldsa65-encoding': 1 });
+  assert.equal(report.credentials[0].rpId, row.rpId);
+  assert.equal(report.credentials[0].legacyCredentialFormat, null);
 });
