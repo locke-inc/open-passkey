@@ -2,6 +2,7 @@
 name = "open-passkey-core"
 version = "0.1.4"
 edition = "2021"
+rust-version = "1.87"
 description = "WebAuthn/FIDO2 core protocol verification library with post-quantum support"
 license = "MIT"
 repository = "https://github.com/locke-inc/open-passkey"
@@ -10,8 +11,10 @@ keywords = ["passkey", "webauthn", "fido2", "post-quantum"]
 categories = ["authentication", "cryptography"]
 
 [dependencies]
-p256 = { version = "0.13", features = ["ecdsa", "sha256"] }
-ecdsa = { version = "0.16", features = ["der"] }
+p256 = { version = "0.14", features = ["ecdsa", "sha256"] }
+ecdsa = { version = "0.17", features = ["der"] }
+# Require the elliptic-curve release whose crypto-bigint floor includes the timing fixes.
+elliptic-curve = { version = "0.14.3", default-features = false }
 sha2 = "0.10"
 ciborium = "0.2"
 base64ct = { version = "1", features = ["alloc"] }
