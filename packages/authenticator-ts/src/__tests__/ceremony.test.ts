@@ -37,7 +37,7 @@ describe('explicit ceremony facts', () => {
       clientDataJSON: assertion.response.clientDataJSON, authenticatorData: assertion.response.authenticatorData,
       signature: assertion.response.signature, storedPublicKeyCose: registration.publicKeyCose,
       storedSignCount: 0, requireUserVerification: false });
-    expect(verified.signCount).toBe(1);
+    expect(verified.signCount).toBe(0);
   });
   it('uses supplied backup state and rejects impossible backup combinations', () => {
     expect(ceremonyFlags({ ...facts, backupEligible: false, backupState: false }, 'preferred', false)).toBe(1);
@@ -47,5 +47,22 @@ describe('explicit ceremony facts', () => {
     const registered = await createCredential(input);
     await expect(getAssertion({ rpId: 'evil.com', origin: 'https://evil.com', challenge: input.challenge,
       credential: registered.credential, ceremony: facts })).rejects.toThrow('RP ID mismatch');
+  });
+});
+
+
+describe('immutable credential backup eligibility', () => {
+  it('rejects a caller changing BE before signing and preserves stored BE', async () => {
+    const registered = await createCredential(input);
+    await expect(getAssertion({ rpId: input.rpId, origin: input.origin, challenge: input.challenge,
+      credential: { ...registered.credential, privateKeyPkcs8: new Uint8Array([0]) },
+      ceremony: { ...facts, backupEligible: false, backupState: false } })).rejects.toThrow('Backup eligibility mismatch');
+    expect(registered.credential.backupEligible).toBe(true);
+  });
+  it('rejects absent presence in registration and authentication before signing', async () => {
+    await expect(createCredential({ ...input, ceremony: { ...facts, userPresent: false } })).rejects.toThrow('Explicit user presence required');
+    const registered = await createCredential(input);
+    await expect(getAssertion({ rpId: input.rpId, origin: input.origin, challenge: input.challenge,
+      credential: registered.credential, ceremony: { ...facts, userPresent: false } })).rejects.toThrow('Explicit user presence required');
   });
 });

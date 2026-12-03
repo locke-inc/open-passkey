@@ -5,11 +5,19 @@ export interface CeremonyFacts {
   backupState: boolean;
 }
 
+export interface CreateExtensionInputs {
+  credProps?: boolean;
+}
+
+export interface ClientExtensionResults {
+  credProps?: { rk: boolean };
+}
+
 export interface StoredCredential {
   credentialId: Uint8Array;
   rpId: string;
   rpName: string;
-  userId: Uint8Array;
+  userId: Uint8Array | null;
   userName: string;
   privateKeyPkcs8: Uint8Array;
   publicKeyCose: Uint8Array;
@@ -22,17 +30,20 @@ export interface StoredCredential {
 }
 
 export interface CreateCredentialInput {
-  ceremony: CeremonyFacts;
   rpId: string;
   rpName: string;
   userId: Uint8Array;
   userName: string;
   challenge: Uint8Array;
   origin: string;
+  topOrigin?: string;
+  crossOrigin?: boolean;
   algorithms: number[];
   requireResidentKey?: boolean;
   userVerification?: "required" | "preferred" | "discouraged";
   excludeCredentials?: Uint8Array[];
+  extensions?: CreateExtensionInputs;
+  ceremony: CeremonyFacts;
 }
 
 export interface CreateCredentialResult {
@@ -43,15 +54,18 @@ export interface CreateCredentialResult {
   };
   credentialId: string; // base64url
   publicKeyCose: Uint8Array;
+  clientExtensionResults: ClientExtensionResults;
 }
 
 export interface GetAssertionInput {
-  ceremony: CeremonyFacts;
   rpId: string;
   challenge: Uint8Array;
   origin: string;
+  topOrigin?: string;
+  crossOrigin?: boolean;
   credential: StoredCredential;
   userVerification?: "required" | "preferred" | "discouraged";
+  ceremony: CeremonyFacts;
 }
 
 export interface GetAssertionResult {
@@ -59,7 +73,7 @@ export interface GetAssertionResult {
     authenticatorData: string; // base64url
     clientDataJSON: string; // base64url
     signature: string; // base64url
-    userHandle: string; // base64url
+    userHandle: string | null; // base64url
   };
   updatedCredential: StoredCredential;
 }
