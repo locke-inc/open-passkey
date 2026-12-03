@@ -46,7 +46,7 @@ async function setup() {
     userId: "alice",
     prfSupported: false,
   });
-  return { passkey, challengeStore };
+  return { passkey, challengeStore, credentialStore };
 }
 
 beforeEach(() => {
@@ -55,6 +55,30 @@ beforeEach(() => {
 });
 
 describe("finishAuthentication — explicit challenge (discoverable flow)", () => {
+  it("selects legacy verification only from trusted stored provenance", async () => {
+    const { passkey, challengeStore, credentialStore } = await setup();
+    const stored = (await credentialStore.get(new Uint8Array([1])))!;
+    stored.legacyCredentialFormat = "open-passkey-composite-v0";
+    await credentialStore.update(stored);
+    await challengeStore.store("legacy-challenge", "legacy-challenge", 300_000);
+    // Unexpected request properties must never choose verifier policy.
+    await passkey.finishAuthentication({
+      challenge: "legacy-challenge", credential: fakeCredential(),
+      legacyCredentialFormat: "open-passkey-mldsa65-v0",
+    } as FinishAuthenticationRequest);
+    expect(mockedVerify.mock.calls[0][0].legacyCredentialFormat).toBe("open-passkey-composite-v0");
+    expect((await credentialStore.get(new Uint8Array([1])))!.legacyCredentialFormat).toBe("open-passkey-composite-v0");
+  });
+
+  it("offers only standard ML-DSA-65 and ES256 for new registration", async () => {
+    const { passkey } = await setup();
+    const options = await passkey.beginRegistration({ userId: "new-user", username: "New User" });
+    expect(options.pubKeyCredParams).toEqual([
+      { type: "public-key", alg: -49 },
+      { type: "public-key", alg: -7 },
+    ]);
+  });
+
   it("succeeds with explicit challenge and no userId", async () => {
     const { passkey, challengeStore } = await setup();
     await challengeStore.store("ch-abc", "ch-abc", 300_000);

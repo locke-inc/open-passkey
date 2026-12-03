@@ -9,7 +9,7 @@ public static class CoseConstants
 
     // Key type identifiers
     public const int KtyEC2 = 2;
-    public const int KtyMLDSA = 8;
+    public const int KtyMLDSA = 7;
     public const int KtyComposite = 9;
 
     // ML-DSA-65 public key size (FIPS 204)

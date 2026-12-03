@@ -43,24 +43,24 @@ open-passkey/
 ### Supported
 | Algorithm | COSE alg | COSE kty | Implementation | Notes |
 |-----------|----------|----------|----------------|-------|
-| ML-DSA-65-ES256 (composite) | -52 | 9 (Composite) | Go, TS, Python, Java, .NET, Rust | Hybrid PQ, draft-ietf-jose-pq-composite-sigs |
-| ML-DSA-65 (Dilithium3) | -49 | 8 (MLDSA) | Go, TS, Python, Java, .NET, Rust | Post-quantum, FIPS 204 |
+| Historical Open Passkey composite | historical -52 | historical 9 | Legacy verification only | Nonstandard; -52 is IANA ESP512, explicit trusted provenance required |
+| ML-DSA-65 (FIPS 204) | -49 | 7 (AKP) | Go, TS, Python, Java, .NET, Rust | Post-quantum, FIPS 204 |
 | ES256 (ECDSA P-256) | -7 | 2 (EC2) | Go, TS, Python, Java, .NET, Rust | Classical, all browsers support |
 
 ### Algorithm Negotiation
-All server bindings send `pubKeyCredParams` with ML-DSA-65-ES256 first (preferred), ML-DSA-65 second, and ES256 third (classical fallback). The authenticator picks the first algorithm it supports. During authentication, the core libraries read the COSE `alg` field from the stored key and dispatch to the correct verifier (ES256, ML-DSA-65, or ML-DSA-65-ES256 composite).
+All server bindings offer ML-DSA-65 (-49), then ES256 (-7). Registration validates required key fields and encoding even for fmt=none. Authentication requires explicit per-credential legacyCredentialFormat provenance for historical kty8/-49 or kty9/-52 bytes; unknowns fail closed. See [migration](docs/ALGORITHM_MIGRATION.md).
 
 ### ML-DSA-65 COSE Key Format
 ```
 CBOR Map {
-  1 (kty): 8        // KtyMLDSA
+  1 (kty): 7        // AKP, RFC 9964
   3 (alg): -49      // AlgMLDSA65
   -1 (pub): bytes   // Raw ML-DSA-65 public key (1952 bytes)
 }
 ```
 
 ### ML-DSA-65-ES256 Composite COSE Key Format
-Per draft-ietf-jose-pq-composite-sigs, the composite public key concatenates components:
+Historical private format only; not an IETF composite profile and never offered for new registration:
 ```
 CBOR Map {
   1 (kty): 9        // KtyComposite
@@ -138,13 +138,14 @@ PRF salts must be in the WebAuthn request options **before** `navigator.credenti
 - No `keys()` enumeration — incompatible with zero-knowledge key blinding. Clients track their own key names
 
 ### Vault Persistence (IndexedDB)
-- `vault.persistKey()` stores both derived `CryptoKey` objects (encryption + HMAC) in IndexedDB. Keys are non-extractable — JS can use them but cannot read the raw bytes
-- `Vault.restore(baseUrl)` loads both keys from IndexedDB without re-authentication. Returns `null` if either key is missing
+- `vault.persistKey()` is deprecated: clears legacy caches and rejects.
+- `Vault.restore(baseUrl)` clears legacy caches and always returns null; a fresh PRF operation is required.
+- `client.lock()` revokes issued vault references and PRF state; logout locks before networking.
 - `Vault.clear()` removes all keys (call on logout)
-- `Vault.fromCryptoKeys(encryptionKey, hmacKey, baseUrl)` constructs a Vault from persisted `CryptoKey` objects (used internally by `restore`)
+- `Vault.fromCryptoKeys(encryptionKey, hmacKey, baseUrl)` constructs an in-memory Vault from caller-managed keys; the caller owns their release policy.
 
 ### Key constraint for implementors
-PRF output is bound to a specific credential's hardware secret. Two different credentials for the same user produce different PRF outputs (and thus different vault keys), even with the same salt. Vault items are per-credential, not per-user.
+PRF output is credential-specific; hardware protection and provider sync/recovery guarantees depend on the authenticator. Two different credentials for the same user produce different PRF outputs (and thus different vault keys), even with the same salt. Vault items are per-credential, not per-user.
 
 ## Key Architectural Decisions
 
@@ -230,7 +231,7 @@ npm run build
 - **Attestation** = Proof of authenticator identity during registration
 - **Assertion** = Proof of credential ownership during authentication
 - **ML-DSA** = Module-Lattice Digital Signature Algorithm (FIPS 204, formerly Dilithium)
-- **ML-DSA-65-ES256** = Composite hybrid algorithm combining ML-DSA-65 + ECDSA P-256 (draft-ietf-jose-pq-composite-sigs, COSE alg -52)
+- **ML-DSA-65-ES256** = Composite hybrid algorithm combining ML-DSA-65 + ECDSA P-256 (historical private format; conflicting COSE alg -52)
 
 ## Test Vector Format
 

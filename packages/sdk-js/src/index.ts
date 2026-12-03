@@ -102,6 +102,8 @@ export class PasskeyClient {
   private readonly getToken?: () => string | null | undefined | Promise<string | null | undefined>;
   private prfKey: ArrayBuffer | null = null;
   private sessionToken: string | null = null;
+  private readonly vaults = new Set<Vault>();
+  private ceremonyVersion = 0;
 
   constructor(config: PasskeyClientConfig) {
     if (config.baseUrl && config.provider) {
@@ -129,6 +131,23 @@ export class PasskeyClient {
     }
 
     this.getToken = config.getToken;
+    // Remove caches written by SDK versions that allowed unattended key release.
+    void Vault.clear();
+  }
+
+  private revokeVaults(): number {
+    this.ceremonyVersion++;
+    if (this.prfKey) new Uint8Array(this.prfKey).fill(0);
+    this.prfKey = null;
+    for (const vault of this.vaults) vault.lock();
+    this.vaults.clear();
+    return this.ceremonyVersion;
+  }
+
+  /** Lock local vaults without ending the server session. Unlock requires fresh PRF. */
+  async lock(): Promise<void> {
+    this.revokeVaults();
+    await Vault.clear();
   }
 
   private async fetchWithAuth(url: string, init?: RequestInit): Promise<Response> {
@@ -145,6 +164,8 @@ export class PasskeyClient {
     userId: string,
     username: string,
   ): Promise<RegistrationResult> {
+    const ceremonyVersion = this.revokeVaults();
+    await Vault.clear();
     // Step 1: Get registration options from server
     const beginBody: Record<string, string> = { userId, username };
     if (this.rpId) beginBody.rpId = this.rpId;
@@ -208,9 +229,6 @@ export class PasskeyClient {
     const prfExt = (extensionResults as any)?.prf;
     const prfSupported = !!prfExt?.enabled;
     const prfOutput: ArrayBuffer | null = prfExt?.results?.first ?? null;
-    if (prfOutput) {
-      this.prfKey = prfOutput;
-    }
 
     // Step 4: Encode response back to base64url and POST to server
     const finishRes = await this.fetchWithAuth(`${this.baseUrl}/register/finish`, {
@@ -236,10 +254,12 @@ export class PasskeyClient {
     }
 
     const result: RegistrationResult = await finishRes.json();
+    if (ceremonyVersion !== this.ceremonyVersion) throw new Error("Vault locked during registration; perform a fresh PRF ceremony");
     if (result.sessionToken) {
       this.sessionToken = result.sessionToken;
     }
     if (prfOutput) {
+      this.prfKey = prfOutput.slice(0);
       result.prfOutput = prfOutput;
     }
     return result;
@@ -259,6 +279,8 @@ export class PasskeyClient {
   async authenticate(
     userId?: string,
   ): Promise<AuthenticationResult> {
+    const ceremonyVersion = this.revokeVaults();
+    await Vault.clear();
     // Step 1: Get authentication options from server
     const beginBody: Record<string, string> = {};
     if (userId) beginBody.userId = userId;
@@ -353,11 +375,12 @@ export class PasskeyClient {
     }
 
     const result: AuthenticationResult = await finishRes.json();
+    if (ceremonyVersion !== this.ceremonyVersion) throw new Error("Vault locked during authentication; perform a fresh PRF ceremony");
     if (result.sessionToken) {
       this.sessionToken = result.sessionToken;
     }
     if (prfOutput) {
-      this.prfKey = prfOutput;
+      this.prfKey = prfOutput.slice(0);
       result.prfOutput = prfOutput;
     }
     return result;
@@ -371,20 +394,19 @@ export class PasskeyClient {
   }
 
   async logout(): Promise<void> {
-    await this.fetchWithAuth(`${this.baseUrl}/logout`, { method: "POST" });
-    this.sessionToken = null;
-    this.prfKey = null;
-    await Vault.clear();
+    await this.lock();
+    try {
+      await this.fetchWithAuth(`${this.baseUrl}/logout`, { method: "POST" });
+    } finally {
+      this.sessionToken = null;
+    }
   }
 
   /**
    * Create a Vault backed by the PRF-derived encryption key from the last authenticate() call.
    *
-   * Throws if authenticate() was not called with a userId, or if the authenticator
-   * does not support the PRF extension. Use Vault.persistKey() after creation to
-   * store the non-extractable CryptoKey in IndexedDB so the vault survives page
-   * refreshes without re-authentication. Use Vault.restore() on page load to
-   * recover a previously persisted vault.
+   * Throws without PRF output from the current ceremony. Keys stay in memory;
+   * after lock or reload, authenticate again with a PRF-capable authenticator.
    */
   vault(): Vault {
     if (!this.prfKey) {
@@ -392,20 +414,20 @@ export class PasskeyClient {
         "Vault requires PRF support. Call authenticate() first with a PRF-capable authenticator."
       );
     }
-    return new Vault(this.prfKey, this.baseUrl, this.sessionToken);
+    const vault = new Vault(this.prfKey, this.baseUrl, this.sessionToken);
+    this.vaults.add(vault);
+    return vault;
   }
 }
 
 export class Vault {
   private static readonly DB_NAME = "open-passkey";
   private static readonly STORE_NAME = "vault-keys";
-  private static readonly ENC_KEY_ID = "encryption-key";
-  private static readonly HMAC_KEY_ID = "hmac-key";
-
-  private encryptionKey: Promise<CryptoKey>;
-  private hmacKey: Promise<CryptoKey>;
+  private encryptionKey: Promise<CryptoKey> | null;
+  private hmacKey: Promise<CryptoKey> | null;
   private baseUrl: string;
   private sessionToken: string | null;
+  private locked = false;
 
   constructor(prfOutput: ArrayBuffer, baseUrl: string, sessionToken?: string | null) {
     this.baseUrl = baseUrl;
@@ -415,7 +437,7 @@ export class Vault {
     this.hmacKey = keys.then((k) => k.hmac);
   }
 
-  /** Create a Vault from previously persisted CryptoKeys (e.g., restored from IndexedDB). */
+  /** Create an in-memory Vault from caller-managed keys. The caller owns their release policy. */
   static fromCryptoKeys(
     encryptionKey: CryptoKey,
     hmacKey: CryptoKey,
@@ -425,54 +447,34 @@ export class Vault {
     const v = Object.create(Vault.prototype) as Vault;
     v.baseUrl = baseUrl;
     v.sessionToken = sessionToken ?? null;
+    v.locked = false;
     v.encryptionKey = Promise.resolve(encryptionKey);
     v.hmacKey = Promise.resolve(hmacKey);
     return v;
   }
 
-  /** Persist the derived CryptoKeys to IndexedDB. The keys remain non-extractable. */
+  /** @deprecated Remembered unlock is disabled. Authenticate again after lock or reload. */
   async persistKey(): Promise<void> {
-    const [encKey, hmKey] = await Promise.all([this.encryptionKey, this.hmacKey]);
-    const db = await Vault.openDB();
-    try {
-      const tx = db.transaction(Vault.STORE_NAME, "readwrite");
-      const store = tx.objectStore(Vault.STORE_NAME);
-      store.put(encKey, Vault.ENC_KEY_ID);
-      store.put(hmKey, Vault.HMAC_KEY_ID);
-      await new Promise<void>((resolve, reject) => {
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    } finally {
-      db.close();
-    }
+    await Vault.clear();
+    throw new Error("Remembered unlock is disabled; a fresh PRF ceremony is required after lock or reload");
   }
 
-  /** Restore a Vault from previously persisted CryptoKeys in IndexedDB. Returns null if not found. */
-  static async restore(baseUrl: string, sessionToken?: string | null): Promise<Vault | null> {
-    try {
-      const db = await Vault.openDB();
-      try {
-        const tx = db.transaction(Vault.STORE_NAME, "readonly");
-        const store = tx.objectStore(Vault.STORE_NAME);
-        const encKey = await new Promise<CryptoKey | undefined>((resolve, reject) => {
-          const req = store.get(Vault.ENC_KEY_ID);
-          req.onsuccess = () => resolve(req.result as CryptoKey | undefined);
-          req.onerror = () => reject(req.error);
-        });
-        const hmKey = await new Promise<CryptoKey | undefined>((resolve, reject) => {
-          const req = store.get(Vault.HMAC_KEY_ID);
-          req.onsuccess = () => resolve(req.result as CryptoKey | undefined);
-          req.onerror = () => reject(req.error);
-        });
-        if (!encKey || !hmKey) return null;
-        return Vault.fromCryptoKeys(encKey, hmKey, baseUrl, sessionToken);
-      } finally {
-        db.close();
-      }
-    } catch {
-      return null;
-    }
+  /** @deprecated Erases legacy cached keys and always returns null. Perform fresh PRF instead. */
+  static async restore(_baseUrl: string, _sessionToken?: string | null): Promise<Vault | null> {
+    await Vault.clear();
+    return null;
+  }
+
+  /** Revoke this instance, including operations awaiting network or crypto results. */
+  lock(): void {
+    this.locked = true;
+    this.encryptionKey = null;
+    this.hmacKey = null;
+    this.sessionToken = null;
+  }
+
+  private assertUnlocked(): void {
+    if (this.locked) throw new Error("Vault is locked; perform a fresh PRF ceremony");
   }
 
   /** Clear the persisted CryptoKeys from IndexedDB. */
@@ -542,19 +544,25 @@ export class Vault {
 
   /** HMAC the key name so the server only sees an opaque token. */
   private async hashKey(key: string): Promise<string> {
-    const hk = await this.hmacKey;
+    this.assertUnlocked();
+    const hk = await this.hmacKey!;
+    this.assertUnlocked();
     const sig = await crypto.subtle.sign("HMAC", hk, new TextEncoder().encode(key));
+    this.assertUnlocked();
     return base64urlEncode(sig);
   }
 
   async setItem(key: string, value: string): Promise<void> {
+    this.assertUnlocked();
     const [k, hashedKey] = await Promise.all([this.encryptionKey, this.hashKey(key)]);
+    this.assertUnlocked();
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ciphertext = await crypto.subtle.encrypt(
       { name: "AES-GCM", iv },
-      k,
+      k!,
       new TextEncoder().encode(value),
     );
+    this.assertUnlocked();
     const packed = new Uint8Array(12 + ciphertext.byteLength);
     packed.set(iv, 0);
     packed.set(new Uint8Array(ciphertext), 12);
@@ -580,20 +588,24 @@ export class Vault {
       `${this.baseUrl}/vault/${hashedKey}`,
       this.sessionToken,
     );
+    this.assertUnlocked();
     if (res.status === 404) return null;
     if (!res.ok) throw new Error("Failed to get vault item");
 
     const { value } = await res.json();
+    this.assertUnlocked();
     const packed = new Uint8Array(base64urlDecode(value));
     const iv = packed.slice(0, 12);
     const ciphertext = packed.slice(12);
 
     const k = await this.encryptionKey;
+    this.assertUnlocked();
     const plaintext = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv },
-      k,
+      k!,
       ciphertext,
     );
+    this.assertUnlocked();
     return new TextDecoder().decode(plaintext);
   }
 

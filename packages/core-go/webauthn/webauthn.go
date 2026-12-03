@@ -8,10 +8,13 @@
 // Supported algorithms:
 //   - ES256 (ECDSA P-256, COSE alg -7) — classical, widely supported
 //   - ML-DSA-65 (FIPS 204 / Dilithium3, COSE alg -49) — post-quantum
-//   - ML-DSA-65-ES256 (composite, COSE alg -52) — hybrid PQ, draft-ietf-jose-pq-composite-sigs
+//
+// Legacy Open Passkey composite verification requires explicit stored provenance.
+// Its historical -52 identifier conflicts with IANA ESP512; it is not a standard composite.
 package webauthn
 
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/sha1"
@@ -38,18 +41,29 @@ var cborDecMode, _ = cbor.DecOptions{
 	DupMapKey: cbor.DupMapKeyEnforcedAPF,
 }.DecMode()
 
+var cborCTAP2EncMode, _ = cbor.CTAP2EncOptions().EncMode()
+
 // COSE algorithm identifiers.
 const (
 	AlgES256                 = -7  // ECDSA w/ SHA-256 on P-256
 	AlgMLDSA65               = -49 // ML-DSA-65 (Dilithium3, FIPS 204)
-	AlgCompositeMLDSA65ES256 = -52 // ML-DSA-65-ES256 composite (draft-ietf-jose-pq-composite-sigs)
+	AlgCompositeMLDSA65ES256 = -52 // Deprecated: legacy Open Passkey format only; IANA -52 is ESP512.
 )
 
 // COSE key type identifiers.
 const (
 	KtyEC2       = 2 // Elliptic Curve (two coordinates)
-	KtyMLDSA     = 8 // ML-DSA (Module-Lattice Digital Signature)
-	KtyComposite = 9 // Composite key (draft-ietf-jose-pq-composite-sigs)
+	KtyMLDSA     = 7 // AKP (RFC 9964).
+	KtyComposite = 9 // Deprecated: unregistered legacy Open Passkey key type.
+)
+
+// LegacyCredentialFormat is trusted, per-credential migration metadata, never client input.
+// Empty means standards-only. Do not infer provenance from an algorithm number.
+type LegacyCredentialFormat string
+
+const (
+	LegacyMLDSA65V0   LegacyCredentialFormat = "open-passkey-mldsa65-v0"
+	LegacyCompositeV0 LegacyCredentialFormat = "open-passkey-composite-v0"
 )
 
 // Sentinel errors returned by verification functions.
@@ -98,6 +112,7 @@ type RegistrationResult struct {
 }
 
 type AuthenticationInput struct {
+	LegacyCredentialFormat  LegacyCredentialFormat // Explicit provenance for an existing legacy credential.
 	RPID                    string
 	ExpectedChallenge       string // base64url-encoded
 	ExpectedOrigin          string
@@ -1121,7 +1136,7 @@ type coseEC2Key struct {
 }
 
 // coseMLDSAKey holds the ML-DSA-specific fields.
-// The public key is stored in COSE parameter -1 (analogous to crv for EC).
+// RFC 9964 AKP public key parameter -1 contains the raw public key.
 type coseMLDSAKey struct {
 	Kty int    `cbor:"1,keyasint"`
 	Alg int    `cbor:"3,keyasint"`
@@ -1145,8 +1160,18 @@ func decodeES256PublicKey(data []byte) (*ecdsa.PublicKey, error) {
 	if key.Kty != KtyEC2 || key.Alg != AlgES256 || key.Crv != 1 {
 		return nil, ErrUnsupportedAlg
 	}
+	var fields map[int]cbor.RawMessage
+	if err := cborDecMode.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if _, private := fields[-4]; private {
+		return nil, ErrUnsupportedAlg
+	}
 	if len(key.X) != 32 || len(key.Y) != 32 {
 		return nil, fmt.Errorf("invalid EC2 key coordinate length")
+	}
+	if !elliptic.P256().IsOnCurve(new(big.Int).SetBytes(key.X), new(big.Int).SetBytes(key.Y)) {
+		return nil, ErrUnsupportedAlg
 	}
 	return &ecdsa.PublicKey{
 		Curve: elliptic.P256(),
@@ -1156,14 +1181,29 @@ func decodeES256PublicKey(data []byte) (*ecdsa.PublicKey, error) {
 }
 
 func decodeMLDSA65PublicKey(data []byte) (*mldsa65.PublicKey, error) {
+	return decodeMLDSA65PublicKeyWithFormat(data, "")
+}
+
+func decodeMLDSA65PublicKeyWithFormat(data []byte, format LegacyCredentialFormat) (*mldsa65.PublicKey, error) {
 	var key coseMLDSAKey
 	if err := cborDecMode.Unmarshal(data, &key); err != nil {
 		return nil, fmt.Errorf("CBOR decoding COSE ML-DSA key: %w", err)
 	}
-	if key.Kty != KtyMLDSA || key.Alg != AlgMLDSA65 {
+	expectedKty := KtyMLDSA
+	if format == LegacyMLDSA65V0 {
+		expectedKty = 8
+	}
+	if key.Kty != expectedKty || key.Alg != AlgMLDSA65 {
 		return nil, ErrUnsupportedAlg
 	}
 
+	var fields map[int]cbor.RawMessage
+	if err := cborDecMode.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if _, private := fields[-2]; private {
+		return nil, ErrUnsupportedAlg
+	}
 	var pk mldsa65.PublicKey
 	if err := pk.UnmarshalBinary(key.Pub); err != nil {
 		return nil, fmt.Errorf("decoding ML-DSA-65 public key: %w", err)
@@ -1203,6 +1243,13 @@ func decodeCompositePublicKey(data []byte) (*compositePublicKey, error) {
 		return nil, ErrUnsupportedAlg
 	}
 
+	var fields map[int]cbor.RawMessage
+	if err := cborDecMode.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if _, private := fields[-2]; private {
+		return nil, ErrUnsupportedAlg
+	}
 	expectedLen := mldsaPubKeySize + ecdsaUncompressedSize
 	if len(key.Pub) != expectedLen {
 		return nil, fmt.Errorf("composite public key wrong length: got %d, want %d", len(key.Pub), expectedLen)
@@ -1228,6 +1275,9 @@ func decodeCompositePublicKey(data []byte) (*compositePublicKey, error) {
 		Y:     new(big.Int).SetBytes(ecdsaPubBytes[33:65]),
 	}
 
+	if !ecdsaPub.Curve.IsOnCurve(ecdsaPub.X, ecdsaPub.Y) {
+		return nil, ErrUnsupportedAlg
+	}
 	return &compositePublicKey{MLDSA65: &mldsaPub, ECDSA: ecdsaPub}, nil
 }
 
@@ -1283,6 +1333,13 @@ func verifySignatureComposite(pubKey *compositePublicKey, authData, clientDataJS
 
 // verifySignature dispatches to the correct algorithm based on the COSE key.
 func verifySignature(coseKeyData, authData, clientDataJSON, signatureBytes []byte) error {
+	return verifySignatureWithFormat(coseKeyData, authData, clientDataJSON, signatureBytes, "")
+}
+
+func verifySignatureWithFormat(coseKeyData, authData, clientDataJSON, signatureBytes []byte, format LegacyCredentialFormat) error {
+	if err := validateCredentialPublicKey(coseKeyData, format); err != nil {
+		return err
+	}
 	alg, err := identifyCOSEAlgorithm(coseKeyData)
 	if err != nil {
 		return err
@@ -1297,7 +1354,7 @@ func verifySignature(coseKeyData, authData, clientDataJSON, signatureBytes []byt
 		return verifySignatureES256(pubKey, authData, clientDataJSON, signatureBytes)
 
 	case AlgMLDSA65:
-		pubKey, err := decodeMLDSA65PublicKey(coseKeyData)
+		pubKey, err := decodeMLDSA65PublicKeyWithFormat(coseKeyData, format)
 		if err != nil {
 			return err
 		}
@@ -1313,6 +1370,66 @@ func verifySignature(coseKeyData, authData, clientDataJSON, signatureBytes []byt
 	default:
 		return ErrUnsupportedAlg
 	}
+}
+
+// validateCredentialPublicKey binds the full key shape to a supported format.
+// Registration always uses standards-only policy, including fmt=none.
+func validateCredentialPublicKey(data []byte, format LegacyCredentialFormat) error {
+	var h coseKeyHeader
+	if err := cborDecMode.Unmarshal(data, &h); err != nil {
+		return ErrUnsupportedAlg
+	}
+	switch format {
+	case "":
+		switch h.Alg {
+		case AlgES256:
+			_, err := decodeES256PublicKey(data)
+			return err
+		case AlgMLDSA65:
+			_, err := decodeMLDSA65PublicKey(data)
+			return err
+		}
+	case LegacyMLDSA65V0:
+		_, err := decodeMLDSA65PublicKeyWithFormat(data, format)
+		return err
+	case LegacyCompositeV0:
+		_, err := decodeCompositePublicKey(data)
+		return err
+	}
+	return ErrUnsupportedAlg
+}
+
+// WebAuthn §6.5.1 requires only required key fields and CTAP2 canonical CBOR.
+// Apply this at registration; stored authentication bytes retain their encoding.
+func validateRegistrationPublicKey(data []byte) error {
+	if err := validateCredentialPublicKey(data, ""); err != nil {
+		return err
+	}
+	var fields map[int]any
+	if err := cborDecMode.Unmarshal(data, &fields); err != nil {
+		return ErrUnsupportedAlg
+	}
+	required := []int{1, 3, -1}
+	var header coseKeyHeader
+	if err := cborDecMode.Unmarshal(data, &header); err != nil {
+		return ErrUnsupportedAlg
+	}
+	if header.Alg == AlgES256 {
+		required = []int{1, 3, -1, -2, -3}
+	}
+	if len(fields) != len(required) {
+		return ErrUnsupportedAlg
+	}
+	for _, field := range required {
+		if _, ok := fields[field]; !ok {
+			return ErrUnsupportedAlg
+		}
+	}
+	canonical, err := cborCTAP2EncMode.Marshal(fields)
+	if err != nil || !bytes.Equal(canonical, data) {
+		return ErrUnsupportedAlg
+	}
+	return nil
 }
 
 // --- Public API ---
@@ -1347,6 +1464,10 @@ func VerifyRegistration(input RegistrationInput) (*RegistrationResult, error) {
 	// BS must be 0 if BE is 0 (§6.3.3)
 	if pad.Flags&0x08 == 0 && pad.Flags&0x10 != 0 {
 		return nil, ErrInvalidBackupState
+	}
+
+	if err := validateRegistrationPublicKey(pad.CredentialKey); err != nil {
+		return nil, err
 	}
 
 	// Verify the attestation statement ("none" carries nothing to verify).
@@ -1420,7 +1541,7 @@ func VerifyAuthentication(input AuthenticationInput) (*AuthenticationResult, err
 		return nil, fmt.Errorf("decoding signature: %w", err)
 	}
 
-	if err := verifySignature(input.StoredPublicKeyCOSE, authDataRaw, clientDataJSONRaw, sigBytes); err != nil {
+	if err := verifySignatureWithFormat(input.StoredPublicKeyCOSE, authDataRaw, clientDataJSONRaw, sigBytes, input.LegacyCredentialFormat); err != nil {
 		return nil, err
 	}
 

@@ -24,6 +24,7 @@ pub struct StoredCredential {
     pub user_id: String,
     pub prf_salt: Option<Vec<u8>>,
     pub prf_supported: bool,
+    pub legacy_credential_format: Option<String>, // Audited provenance only.
 }
 
 // --- Challenge store trait ---

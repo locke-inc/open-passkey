@@ -80,7 +80,8 @@ For server-rendered apps without a JS bundler:
 | `register(userId, username)` | `Promise<RegistrationResult>` | Create a new passkey |
 | `authenticate(userId?)` | `Promise<AuthenticationResult>` | Sign in with a passkey |
 | `getSession()` | `Promise<AuthenticationResult \| null>` | Validate current session |
-| `logout()` | `Promise<void>` | Clear session cookie |
+| `lock()` | `Promise<void>` | Revoke this client's vaults; require fresh PRF to unlock |
+| `logout()` | `Promise<void>` | Lock locally and end the server session |
 | `vault()` | `Vault` | Get E2E encrypted vault (requires PRF-capable authenticator) |
 
 ### Vault (E2E Encrypted Key-Value Store)
@@ -94,7 +95,7 @@ const vault = passkey.vault();
 await vault.setItem("api-key", "sk_live_abc123");
 const val = await vault.getItem("api-key");       // "sk_live_abc123"
 await vault.removeItem("api-key");
-const allKeys = await vault.keys();                // string[]
+await passkey.lock(); // revokes vault; authenticate again before opening a new one
 ```
 
 | Method | Returns | Description |
@@ -102,32 +103,35 @@ const allKeys = await vault.keys();                // string[]
 | `setItem(key, value)` | `Promise<void>` | Encrypt and store a value |
 | `getItem(key)` | `Promise<string \| null>` | Retrieve and decrypt a value (null if not found) |
 | `removeItem(key)` | `Promise<void>` | Delete a stored item |
-| `keys()` | `Promise<string[]>` | List all stored keys |
-| `persistKey()` | `Promise<void>` | Save encryption key to IndexedDB (survives page reload) |
-| `Vault.restore(baseUrl)` | `Promise<Vault \| null>` | Restore a vault from a previously persisted key |
-| `Vault.clear()` | `Promise<void>` | Remove persisted key from IndexedDB |
+| `lock()` | `void` | Revoke this vault instance |
+| `persistKey()` | `Promise<void>` | Deprecated; erase legacy cache and reject (fresh PRF required) |
+| `Vault.restore(baseUrl, sessionToken?)` | `Promise<Vault \| null>` | Deprecated; erase legacy cache and always return `null` |
+| `Vault.clear()` | `Promise<void>` | Remove legacy cached keys; does not revoke live vaults |
+
+Keys remain in memory. After lock or reload, call `authenticate()` with a PRF-capable credential and create a new vault. A valid server session does not release a decryption key. `Vault.fromCryptoKeys()` is an advanced interface for caller-managed keys; its caller owns their storage and release policy.
+
+**Migration:** remove `persistKey()` calls and replace restore-on-load with fresh authentication. The SDK attempts to clear old IndexedDB keys during construction, ceremonies, lock, and deprecated persistence calls. Storage failures never enable restoration. Update every consuming application's SDK bundle; this does not erase keys in old apps, copied profiles/backups, other applications' caches, or application-retained `prfOutput`. Key rotation and re-encryption are required for previously exposed data.
 
 #### Server contract
 
-The Vault class expects four endpoints on your server, all requiring session authentication:
+The Vault class uses three endpoints on your server, all requiring session authentication:
 
 | Method | Path | Request Body | Success Response |
 |--------|------|-------------|-----------------|
 | PUT | `{baseUrl}/vault/{key}` | `{ "value": "<base64url>" }` | 204 No Content |
 | GET | `{baseUrl}/vault/{key}` | -- | `{ "value": "<base64url>" }` or 404 |
 | DELETE | `{baseUrl}/vault/{key}` | -- | 204 No Content |
-| GET | `{baseUrl}/vault` | -- | `{ "keys": ["key1", "key2"] }` |
 
-Key constraints: 1-256 printable ASCII characters (0x20-0x7E). Values are opaque ciphertext -- the server should store and return them without interpretation. Return `{"keys": []}` (not `null`) for empty key lists.
+The SDK blinds key names with HMAC-SHA-256, sending opaque base64url tokens. Values are opaque ciphertext; the server should store and return them without interpretation. The SDK does not enumerate plaintext names.
 
-[Locke Gateway](https://gateway.locke.id) implements these endpoints out of the box. For self-hosted deployments, implement the four routes with your own storage backend.
+[Locke Gateway](https://gateway.locke.id) implements these endpoints. For self-hosted deployments, implement these routes with your own storage backend.
 
 #### Security details
 
-- **Encryption**: AES-256-GCM with a random 12-byte IV per `setItem` call. The key is derived via HKDF-SHA-256 from the WebAuthn PRF output and stored as a non-extractable `CryptoKey` — JavaScript can use it for encrypt/decrypt but cannot read the raw key bytes.
-- **Post-quantum**: The entire vault key chain is symmetric (HMAC-SHA-256 PRF output → HKDF → AES-GCM). Grover's algorithm halves effective security to 128 bits, which remains safe. The WebAuthn credential itself (ES256) is not post-quantum, but the vault encryption is.
-- **IV collision risk**: AES-GCM's 96-bit random IV has a birthday bound of ~2^32 encryptions per key before nonce collision becomes probable. We evaluated XChaCha20-Poly1305 (192-bit nonce, ~2^96 bound) but rejected it: Web Crypto doesn't support it, so the key would have to live in a plain `ArrayBuffer` instead of the browser's non-extractable key store — trading XSS key-theft resistance for nonce space that isn't needed. Each `setItem` is an HTTP round-trip; at one write per second, hitting 2^32 takes 136 years. Synthetic (counter-based) IVs were also considered but add persistent state management complexity for no practical benefit at vault-scale write volumes.
-- **Logout**: `PasskeyClient.logout()` clears the session, nulls the PRF key, and calls `Vault.clear()` to wipe the IndexedDB-persisted encryption key.
+- **Encryption**: AES-256-GCM with a random 12-byte IV per `setItem` call. HKDF-SHA-256 derives separate encryption and HMAC keys from PRF output. Derived keys are non-extractable, but same-origin JavaScript can still use them; this does not protect against active code injection or establish device binding.
+- **Post-quantum scope**: AES-256 and the symmetric derivation are appropriate building blocks against quantum attacks when the PRF remains secret ([NIST guidance](https://csrc.nist.gov/projects/post-quantum-cryptography/faqs)). This does not certify the authenticator, sync/recovery provider, sessions, TLS, or browser. [WebAuthn PRF](https://www.w3.org/TR/webauthn-3/#prf-extension) may use CTAP `hmac-secret`; [CTAP PIN/UV protocols](https://fidoalliance.org/specs/fido-v2.3-ps-20260226/fido-client-to-authenticator-protocol-v2.3-ps-20260226.html#pinProto) use P-256 ECDH. Capturing that exchange creates a harvest-now-decrypt-later risk for its PRF output. A post-quantum signature does not upgrade that key agreement.
+- **IV limits**: Random 96-bit IVs must not repeat under a key. Applications must budget writes across devices and tabs sharing the key and rotate before their applicable AES-GCM usage limit; the SDK does not enforce a lifetime counter.
+- **Lock/logout**: `PasskeyClient.lock()` revokes this client's vault instances, clears its PRF output, and erases legacy cached keys. Logout performs that local lock before contacting the server, including when the request fails. In-flight reads reject after lock. Applications must wire their lock action to `PasskeyClient.lock()` and avoid retaining independent key copies.
 
 ## Related Packages
 

@@ -16,6 +16,7 @@ public class AuthenticationInput {
     private final String clientDataJSON;
     private final String authenticatorData;
     private final String signature;
+    private String legacyCredentialFormat;
     private final boolean requireUserVerification;
 
     public AuthenticationInput(String rpId, String expectedChallenge, String expectedOrigin,
@@ -49,6 +50,13 @@ public class AuthenticationInput {
         this.signature = signature;
         this.requireUserVerification = requireUserVerification;
     }
+
+    /** Set only from audited stored credential provenance, never a client request. */
+    public AuthenticationInput withLegacyCredentialFormat(String format) {
+        this.legacyCredentialFormat = format;
+        return this;
+    }
+    public String getLegacyCredentialFormat() { return legacyCredentialFormat; }
 
     public String getRpId() { return rpId; }
     public String getExpectedChallenge() { return expectedChallenge; }

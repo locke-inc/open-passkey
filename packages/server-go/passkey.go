@@ -240,7 +240,6 @@ func (p *Passkey) BeginRegistration(w http.ResponseWriter, r *http.Request) {
 			"displayName": req.Username,
 		},
 		"pubKeyCredParams": []map[string]any{
-			{"type": "public-key", "alg": -52}, // ML-DSA-65-ES256 composite (hybrid PQ, preferred)
 			{"type": "public-key", "alg": -49}, // ML-DSA-65 (post-quantum)
 			{"type": "public-key", "alg": -7},  // ES256 (classical fallback)
 		},
@@ -556,6 +555,7 @@ func (p *Passkey) FinishAuthentication(w http.ResponseWriter, r *http.Request) {
 		ExpectedOrigin:          p.config.Origin,
 		AdditionalOrigins:       p.config.AdditionalOrigins,
 		StoredPublicKeyCOSE:     stored.PublicKeyCOSE,
+		LegacyCredentialFormat:  stored.LegacyCredentialFormat,
 		StoredSignCount:         stored.SignCount,
 		ClientDataJSON:          req.Credential.Response.ClientDataJSON,
 		AuthenticatorData:       req.Credential.Response.AuthenticatorData,

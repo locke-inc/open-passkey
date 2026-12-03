@@ -6,13 +6,13 @@ namespace OpenPasskey.Core;
 
 internal static class MLDSA65
 {
-    public static void Verify(byte[] coseKeyBytes, byte[] verifyData, byte[] signature)
+    public static void Verify(byte[] coseKeyBytes, byte[] verifyData, byte[] signature, bool legacy = false)
     {
         CBORObject coseKey = CBORObject.DecodeFromBytes(coseKeyBytes);
         int kty = coseKey[CBORObject.FromObject(1)].AsInt32();
         int alg = coseKey[CBORObject.FromObject(3)].AsInt32();
 
-        if (kty != CoseConstants.KtyMLDSA || alg != CoseConstants.AlgMLDSA65)
+        if (kty != (legacy ? 8 : CoseConstants.KtyMLDSA) || alg != CoseConstants.AlgMLDSA65 || coseKey.ContainsKey(CBORObject.FromObject(-2)))
             throw new WebAuthnException("unsupported_cose_algorithm");
 
         byte[] pub = coseKey[CBORObject.FromObject(-1)].GetByteString();

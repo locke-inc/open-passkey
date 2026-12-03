@@ -19,6 +19,8 @@ module OpenPasskey
         AuthData.verify_rp_id_hash(pad.rp_id_hash, rp_id)
         AuthData.check_flags(pad.flags, require_user_verification)
 
+        Cose.validate_registration_key(pad.credential_key)
+
         if att[:fmt] == "packed"
           Packed.verify(att[:att_stmt], att[:auth_data], client_data_json_raw, pad.credential_key)
         end
@@ -39,7 +41,7 @@ module OpenPasskey
       def verify_authentication(rp_id:, expected_challenge:, expected_origin:,
                                 stored_public_key_cose:, stored_sign_count:,
                                 client_data_json:, authenticator_data:, signature:,
-                                require_user_verification: false)
+                                require_user_verification: false, legacy_credential_format: nil)
         client_data_json_raw = ClientData.verify(
           client_data_json, "webauthn.get", expected_challenge, expected_origin
         )
@@ -53,7 +55,7 @@ module OpenPasskey
 
         sig_bytes = Base64Url.decode(signature)
 
-        Signature.verify(stored_public_key_cose, auth_data_raw, client_data_json_raw, sig_bytes)
+        Signature.verify(stored_public_key_cose, auth_data_raw, client_data_json_raw, sig_bytes, legacy_credential_format)
 
         if stored_sign_count > 0 && pad.sign_count <= stored_sign_count
           raise WebAuthnError.new("sign_count_rollback")

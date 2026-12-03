@@ -20,7 +20,11 @@ export interface RegistrationResult {
   attestationX5C?: Uint8Array[];
 }
 
+/** Trusted per-credential enrollment provenance. Never derive from client input or numeric alg alone. */
+export type LegacyCredentialFormat = "open-passkey-mldsa65-v0" | "open-passkey-composite-v0";
+
 export interface AuthenticationInput {
+  legacyCredentialFormat?: LegacyCredentialFormat;
   rpId: string;
   expectedChallenge: string; // base64url-encoded
   expectedOrigin: string;

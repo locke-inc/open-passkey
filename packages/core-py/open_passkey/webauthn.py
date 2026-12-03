@@ -12,6 +12,7 @@ from .cose import COSE_ALG_ES256, COSE_ALG_MLDSA65, COSE_ALG_COMPOSITE_MLDSA65_E
 from .es256 import verify_es256_signature
 from .mldsa65 import verify_mldsa65_signature
 from .composite import verify_composite_signature
+from .key_policy import validate_public_key, validate_registration_key
 from .packed import verify_packed_self_attestation, verify_packed_full_attestation
 from .errors import (
     UserPresenceRequiredError,
@@ -120,6 +121,8 @@ def verify_registration(
     if (parsed.flags & 0x08) == 0 and (parsed.flags & 0x10) != 0:
         raise InvalidBackupStateError()
 
+    validate_registration_key(parsed.credential_key)
+
     # Verify packed attestation
     if fmt == "packed" and att_stmt is not None:
         client_data_hash = hashlib.sha256(client_data_json_raw).digest()
@@ -154,6 +157,7 @@ def verify_authentication(
     signature: str,
     require_user_verification: bool = False,
     additional_origins: list[str] | None = None,
+    legacy_credential_format: str | None = None,
 ) -> AuthenticationResult:
     """Verify a WebAuthn authentication ceremony.
 
@@ -189,13 +193,14 @@ def verify_authentication(
 
     # Decode stored public key to determine algorithm
     stored_key_bytes = base64url_decode(stored_public_key_cose)
+    validate_public_key(stored_key_bytes, legacy_credential_format)
     cose_key = cbor2.loads(stored_key_bytes)
     alg = cose_key.get(3)
 
     if alg == COSE_ALG_ES256:
         verify_es256_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes)
     elif alg == COSE_ALG_MLDSA65:
-        verify_mldsa65_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes)
+        verify_mldsa65_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes, legacy_credential_format == "open-passkey-mldsa65-v0")
     elif alg == COSE_ALG_COMPOSITE_MLDSA65_ES256:
         verify_composite_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes)
     else:

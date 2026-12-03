@@ -52,7 +52,7 @@ function base64urlDecode(input: string): Uint8Array {
 // --- Registration vectors ---
 
 describe("Registration vectors", () => {
-  const vf = loadVectors("registration.json");
+  const vf = { vectors: [...loadVectors("registration.json").vectors, ...loadVectors("mldsa65_registration.json").vectors] };
 
   for (const vec of vf.vectors) {
     it(vec.name, () => {
@@ -119,9 +119,13 @@ function runAuthenticationVectors(filename: string) {
       const response = credential.response;
 
       const storedPubKey = base64urlDecode(input.storedPublicKeyCose);
+      // Only these immutable fixtures have known legacy format provenance.
+      const legacyCredentialFormat = filename === "hybrid_authentication.json"
+        ? "open-passkey-composite-v0" as const : undefined;
 
       if (expected.success) {
         const result = verifyAuthentication({
+          legacyCredentialFormat,
           rpId: input.rpId,
           expectedChallenge: input.expectedChallenge,
           expectedOrigin: input.expectedOrigin,
@@ -138,6 +142,7 @@ function runAuthenticationVectors(filename: string) {
       } else {
         try {
           verifyAuthentication({
+            legacyCredentialFormat,
             rpId: input.rpId,
             expectedChallenge: input.expectedChallenge,
             expectedOrigin: input.expectedOrigin,
@@ -170,4 +175,8 @@ describe("Authentication vectors", () => {
 
 describe("Hybrid authentication vectors", () => {
   runAuthenticationVectors("hybrid_authentication.json");
+});
+
+describe("Standard ML-DSA-65 authentication vectors (independent Noble fixtures)", () => {
+  runAuthenticationVectors("mldsa65_authentication.json");
 });

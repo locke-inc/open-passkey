@@ -77,7 +77,6 @@ pub async fn begin_registration(
             "displayName": req.username,
         },
         "pubKeyCredParams": [
-            { "type": "public-key", "alg": -52 },
             { "type": "public-key", "alg": -49 },
             { "type": "public-key", "alg": -7 },
         ],
@@ -144,6 +143,7 @@ pub async fn finish_registration(
         sign_count: result.sign_count,
         user_id: req.user_id.clone(),
         prf_salt: None,
+        legacy_credential_format: None,
         prf_supported: false,
     };
     if prf_enabled {
@@ -264,6 +264,7 @@ pub async fn finish_authentication(
         additional_origins: state.config.additional_origins.clone(),
         stored_public_key_cose: b64url_encode(&stored.public_key_cose),
         stored_sign_count: stored.sign_count,
+        legacy_credential_format: stored.legacy_credential_format.clone(),
         client_data_json: req.credential.response.client_data_json.clone(),
         authenticator_data: req.credential.response.authenticator_data.clone(),
         signature: req.credential.response.signature.clone(),
@@ -368,7 +369,8 @@ mod tests {
             sign_count: 0,
             user_id: user_id.to_string(),
             prf_salt: None,
-            prf_supported: false,
+            legacy_credential_format: None,
+        prf_supported: false,
         }
     }
 

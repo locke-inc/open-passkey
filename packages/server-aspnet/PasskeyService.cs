@@ -60,7 +60,6 @@ public class PasskeyService
             ["user"] = new { id = Base64UrlEncode(System.Text.Encoding.UTF8.GetBytes(userId)), name = username, displayName = username },
             ["pubKeyCredParams"] = new object[]
             {
-                new { type = "public-key", alg = -52 },
                 new { type = "public-key", alg = -49 },
                 new { type = "public-key", alg = -7 },
             },
@@ -187,6 +186,7 @@ public class PasskeyService
             AdditionalOrigins = _config.AdditionalOrigins,
             StoredPublicKeyCose = stored.PublicKeyCose,
             StoredSignCount = stored.SignCount,
+            LegacyCredentialFormat = stored.LegacyCredentialFormat,
             ClientDataJSON = response.GetProperty("clientDataJSON").GetString()!,
             AuthenticatorData = response.GetProperty("authenticatorData").GetString()!,
             Signature = response.GetProperty("signature").GetString()!,

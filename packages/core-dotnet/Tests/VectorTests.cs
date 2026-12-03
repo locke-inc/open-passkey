@@ -17,8 +17,9 @@ public class VectorTests
 
     public static IEnumerable<object[]> RegistrationVectors()
     {
-        var doc = LoadVectorFile("registration.json");
-        foreach (var vec in doc.GetProperty("vectors").EnumerateArray())
+        var vecs = LoadVectorFile("registration.json").GetProperty("vectors").EnumerateArray()
+            .Concat(LoadVectorFile("mldsa65_registration.json").GetProperty("vectors").EnumerateArray());
+        foreach (var vec in vecs)
         {
             yield return new object[]
             {
@@ -31,8 +32,9 @@ public class VectorTests
 
     public static IEnumerable<object[]> AuthenticationVectors()
     {
-        var doc = LoadVectorFile("authentication.json");
-        foreach (var vec in doc.GetProperty("vectors").EnumerateArray())
+        var vecs = LoadVectorFile("authentication.json").GetProperty("vectors").EnumerateArray()
+            .Concat(LoadVectorFile("mldsa65_authentication.json").GetProperty("vectors").EnumerateArray());
+        foreach (var vec in vecs)
         {
             yield return new object[]
             {
@@ -124,10 +126,11 @@ public class VectorTests
     [MemberData(nameof(HybridAuthenticationVectors))]
     public void TestHybridAuthentication(string name, JsonElement input, JsonElement expected)
     {
-        RunAuthenticationTest(input, expected);
+        // Historical hybrid fixtures have known Open Passkey v0 provenance.
+        RunAuthenticationTest(input, expected, "open-passkey-composite-v0");
     }
 
-    private static void RunAuthenticationTest(JsonElement input, JsonElement expected)
+    private static void RunAuthenticationTest(JsonElement input, JsonElement expected, string? legacyFormat = null)
     {
         var credential = input.GetProperty("credential");
         var response = credential.GetProperty("response");
@@ -145,6 +148,7 @@ public class VectorTests
                 ExpectedChallenge = input.GetProperty("expectedChallenge").GetString()!,
                 ExpectedOrigin = input.GetProperty("expectedOrigin").GetString()!,
                 StoredPublicKeyCose = storedPubKey,
+                LegacyCredentialFormat = legacyFormat,
                 StoredSignCount = storedSignCount,
                 ClientDataJSON = response.GetProperty("clientDataJSON").GetString()!,
                 AuthenticatorData = response.GetProperty("authenticatorData").GetString()!,
@@ -166,6 +170,7 @@ public class VectorTests
                     ExpectedChallenge = input.GetProperty("expectedChallenge").GetString()!,
                     ExpectedOrigin = input.GetProperty("expectedOrigin").GetString()!,
                     StoredPublicKeyCose = storedPubKey,
+                LegacyCredentialFormat = legacyFormat,
                     StoredSignCount = storedSignCount,
                     ClientDataJSON = response.GetProperty("clientDataJSON").GetString()!,
                     AuthenticatorData = response.GetProperty("authenticatorData").GetString()!,

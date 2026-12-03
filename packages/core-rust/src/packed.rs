@@ -66,12 +66,12 @@ fn verify_self_attestation(
 
     // For self-attestation, we verify directly against verification_data
     // We need to use the raw verify (not the one that computes authData||hash internally)
-    let point = p256::EncodedPoint::from_affine_coordinates(
+    let point = p256::Sec1Point::from_affine_coordinates(
         p256::FieldBytes::from_slice(&x),
         p256::FieldBytes::from_slice(&y),
         false,
     );
-    let verifying_key = p256::ecdsa::VerifyingKey::from_encoded_point(&point)
+    let verifying_key = p256::ecdsa::VerifyingKey::from_sec1_point(&point)
         .map_err(|_| WebAuthnError::SignatureInvalid)?;
 
     let sig = p256::ecdsa::Signature::from_der(signature_der)
@@ -107,12 +107,12 @@ fn verify_with_x509_cert(
     let x = &pub_key_bytes[1..33];
     let y = &pub_key_bytes[33..65];
 
-    let point = p256::EncodedPoint::from_affine_coordinates(
+    let point = p256::Sec1Point::from_affine_coordinates(
         p256::FieldBytes::from_slice(x),
         p256::FieldBytes::from_slice(y),
         false,
     );
-    let verifying_key = p256::ecdsa::VerifyingKey::from_encoded_point(&point)
+    let verifying_key = p256::ecdsa::VerifyingKey::from_sec1_point(&point)
         .map_err(|_| WebAuthnError::InvalidAttestationStatement)?;
 
     let sig = p256::ecdsa::Signature::from_der(signature_der)

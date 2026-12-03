@@ -13,5 +13,6 @@ class StoredCredential
         public readonly string $userId,
         public readonly ?string $prfSalt = null,
         public readonly bool $prfSupported = false,
+        public readonly ?string $legacyCredentialFormat = null, // Audited provenance only.
     ) {}
 }

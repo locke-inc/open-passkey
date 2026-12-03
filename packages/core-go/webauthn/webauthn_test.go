@@ -59,21 +59,21 @@ func b64Encode(data []byte) string {
 
 // sentinelErrors maps vector error codes to sentinel errors for errors.Is matching.
 var sentinelErrors = map[string]error{
-	"type_mismatch":                   webauthn.ErrTypeMismatch,
-	"challenge_mismatch":              webauthn.ErrChallengeMismatch,
-	"origin_mismatch":                 webauthn.ErrOriginMismatch,
-	"rp_id_mismatch":                  webauthn.ErrRPIDMismatch,
-	"signature_invalid":               webauthn.ErrSignatureInvalid,
-	"authenticator_data_too_short":    webauthn.ErrAuthDataTooShort,
-	"no_attested_credential_data":     webauthn.ErrNoCredentialData,
-	"unsupported_cose_algorithm":      webauthn.ErrUnsupportedAlg,
-	"sign_count_rollback":             webauthn.ErrSignCountRollback,
-	"user_presence_required":          webauthn.ErrUserPresenceRequired,
-	"user_verification_required":      webauthn.ErrUserVerificationRequired,
-	"unsupported_attestation_format":  webauthn.ErrUnsupportedAttestationFormat,
-	"token_binding_unsupported":       webauthn.ErrTokenBindingUnsupported,
-	"invalid_backup_state":            webauthn.ErrInvalidBackupState,
-	"invalid_attestation_statement":   webauthn.ErrInvalidAttestationStatement,
+	"type_mismatch":                  webauthn.ErrTypeMismatch,
+	"challenge_mismatch":             webauthn.ErrChallengeMismatch,
+	"origin_mismatch":                webauthn.ErrOriginMismatch,
+	"rp_id_mismatch":                 webauthn.ErrRPIDMismatch,
+	"signature_invalid":              webauthn.ErrSignatureInvalid,
+	"authenticator_data_too_short":   webauthn.ErrAuthDataTooShort,
+	"no_attested_credential_data":    webauthn.ErrNoCredentialData,
+	"unsupported_cose_algorithm":     webauthn.ErrUnsupportedAlg,
+	"sign_count_rollback":            webauthn.ErrSignCountRollback,
+	"user_presence_required":         webauthn.ErrUserPresenceRequired,
+	"user_verification_required":     webauthn.ErrUserVerificationRequired,
+	"unsupported_attestation_format": webauthn.ErrUnsupportedAttestationFormat,
+	"token_binding_unsupported":      webauthn.ErrTokenBindingUnsupported,
+	"invalid_backup_state":           webauthn.ErrInvalidBackupState,
+	"invalid_attestation_statement":  webauthn.ErrInvalidAttestationStatement,
 }
 
 func assertExpectedError(t *testing.T, err error, expectedCode string) {
@@ -93,7 +93,16 @@ func assertExpectedError(t *testing.T, err error, expectedCode string) {
 // --- Registration ceremony tests ---
 
 func TestRegistrationVectors(t *testing.T) {
-	vf := loadVectors(t, "registration.json")
+	testRegistrationVectorFile(t, "registration.json")
+}
+
+func TestStandardMLDSA65RegistrationVectors(t *testing.T) {
+	testRegistrationVectorFile(t, "mldsa65_registration.json")
+}
+
+func testRegistrationVectorFile(t *testing.T, filename string) {
+	t.Helper()
+	vf := loadVectors(t, filename)
 
 	for _, vec := range vf.Vectors {
 		t.Run(vec.Name, func(t *testing.T) {
@@ -156,6 +165,10 @@ func TestHybridAuthenticationVectors(t *testing.T) {
 	testAuthenticationVectorFile(t, "hybrid_authentication.json")
 }
 
+func TestStandardMLDSA65AuthenticationVectors(t *testing.T) {
+	testAuthenticationVectorFile(t, "mldsa65_authentication.json")
+}
+
 func testAuthenticationVectorFile(t *testing.T, filename string) {
 	t.Helper()
 	vf := loadVectors(t, filename)
@@ -173,16 +186,22 @@ func testAuthenticationVectorFile(t *testing.T, filename string) {
 			}
 
 			storedSignCount := uint32(input["storedSignCount"].(float64))
+			var legacyFormat webauthn.LegacyCredentialFormat
+			if filename == "hybrid_authentication.json" {
+				// These immutable fixtures are known to use Open Passkey's old format.
+				legacyFormat = webauthn.LegacyCompositeV0
+			}
 
 			result, err := webauthn.VerifyAuthentication(webauthn.AuthenticationInput{
-				RPID:                input["rpId"].(string),
-				ExpectedChallenge:   input["expectedChallenge"].(string),
-				ExpectedOrigin:      input["expectedOrigin"].(string),
-				StoredPublicKeyCOSE: storedPubKey,
-				StoredSignCount:     storedSignCount,
-				ClientDataJSON:      response["clientDataJSON"].(string),
-				AuthenticatorData:   response["authenticatorData"].(string),
-				Signature:           response["signature"].(string),
+				LegacyCredentialFormat: legacyFormat,
+				RPID:                   input["rpId"].(string),
+				ExpectedChallenge:      input["expectedChallenge"].(string),
+				ExpectedOrigin:         input["expectedOrigin"].(string),
+				StoredPublicKeyCOSE:    storedPubKey,
+				StoredSignCount:        storedSignCount,
+				ClientDataJSON:         response["clientDataJSON"].(string),
+				AuthenticatorData:      response["authenticatorData"].(string),
+				Signature:              response["signature"].(string),
 			})
 
 			if vec.Expected.Success {

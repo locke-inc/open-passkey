@@ -14,6 +14,8 @@ export interface CredentialStore {
 }
 
 export interface StoredCredential {
+  /** Trusted enrollment provenance; never populated from the login request. */
+  legacyCredentialFormat?: "open-passkey-mldsa65-v0" | "open-passkey-composite-v0";
   credentialId: Uint8Array;
   publicKeyCose: Uint8Array;
   signCount: number;

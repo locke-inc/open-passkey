@@ -1,3 +1,5 @@
+> Historical implementation plan. Algorithm encodings below are superseded by [the migration guide](../docs/ALGORITHM_MIGRATION.md): ML-DSA uses AKP 7, and historical -52 is not a PQ composite assignment. Do not implement new registration from this plan.
+
 # Ruby Implementation Plan: core-ruby + server-rails
 
 ## Overview

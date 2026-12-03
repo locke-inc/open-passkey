@@ -57,7 +57,11 @@ func coseEC2PublicKey(pub *ecdsa.PublicKey) []byte {
 		-2: pub.X.FillBytes(make([]byte, 32)), // x coordinate
 		-3: pub.Y.FillBytes(make([]byte, 32)), // y coordinate
 	}
-	data, err := cbor.Marshal(key)
+	enc, err := cbor.CTAP2EncOptions().EncMode()
+	if err != nil {
+		log.Fatal(err)
+	}
+	data, err := enc.Marshal(key)
 	if err != nil {
 		log.Fatalf("coseEC2PublicKey marshal failed: %v", err)
 	}
@@ -313,14 +317,14 @@ func (a *softAuthenticator) makePackedSelfAttestationObjectBadSig(authData, clie
 
 // --- Composite ML-DSA-65-ES256 (hybrid PQ) ---
 //
-// Per draft-ietf-jose-pq-composite-sigs, the composite algorithm ML-DSA-65-ES256
-// uses COSE alg -52. The composite public key concatenates the component keys
+// Historical Open Passkey private format, retained only for migration tests.
+// IANA -52 is ESP512, not a PQ composite. The public key concatenates components
 // (ML-DSA-65 || ES256) and the composite signature concatenates the component
 // signatures (ML-DSA-65 || ES256). Both signatures must verify independently.
 
 const (
-	algCompositeMLDSA65ES256 = -52 // COSE alg for ML-DSA-65-ES256 composite
-	ktyComposite             = 9   // COSE kty for composite keys
+	algCompositeMLDSA65ES256 = -52 // Historical conflict with IANA ESP512; never offer for new credentials.
+	ktyComposite             = 9   // Historical unregistered key type.
 )
 
 // coseCompositePublicKey encodes a composite ML-DSA-65-ES256 public key in COSE_Key format.

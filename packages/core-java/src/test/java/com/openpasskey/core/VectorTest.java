@@ -51,6 +51,7 @@ public class VectorTest {
     @TestFactory
     Collection<DynamicTest> registrationVectors() throws IOException {
         JsonNode root = loadVectors("registration.json");
+        ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("mldsa65_registration.json").get("vectors"));
         JsonNode vectors = root.get("vectors");
         List<DynamicTest> tests = new ArrayList<>();
 
@@ -104,6 +105,7 @@ public class VectorTest {
     Collection<DynamicTest> authenticationVectors() throws IOException {
         List<DynamicTest> tests = new ArrayList<>();
         tests.addAll(buildAuthenticationTests("authentication.json", "authentication"));
+        tests.addAll(buildAuthenticationTests("mldsa65_authentication.json", "mldsa65"));
         return tests;
     }
 
@@ -138,7 +140,7 @@ public class VectorTest {
                             response.get("clientDataJSON").asText(),
                             response.get("authenticatorData").asText(),
                             response.get("signature").asText()
-                    ));
+                    ).withLegacyCredentialFormat("hybrid".equals(prefix) ? "open-passkey-composite-v0" : null));
 
                     assertTrue(expected.get("success").asBoolean(),
                             "Expected failure but verification succeeded");

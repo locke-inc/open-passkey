@@ -7,6 +7,8 @@ RSpec.describe "Authentication vectors" do
   vectors_path = File.expand_path("../../../spec/vectors/authentication.json", __dir__)
   data = JSON.parse(File.read(vectors_path))
 
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/mldsa65_authentication.json", __dir__)))["vectors"]
+
   data["vectors"].each do |vector|
     it vector["name"] do
       run_authentication_vector(vector)

@@ -37,7 +37,13 @@ struct Expected {
 fn test_registration_vectors() {
     let data = fs::read_to_string("../../spec/vectors/registration.json")
         .expect("Failed to read registration.json");
-    let file: VectorFile = serde_json::from_str(&data).expect("Failed to parse registration.json");
+    let mut file: VectorFile =
+        serde_json::from_str(&data).expect("Failed to parse registration.json");
+    let extra: VectorFile = serde_json::from_str(
+        &fs::read_to_string("../../spec/vectors/mldsa65_registration.json").unwrap(),
+    )
+    .unwrap();
+    file.vectors.extend(extra.vectors);
 
     for v in &file.vectors {
         let input = &v.input;
@@ -45,10 +51,7 @@ fn test_registration_vectors() {
         let response = &credential["response"];
 
         let reg_input = RegistrationInput {
-            attestation_object: response["attestationObject"]
-                .as_str()
-                .unwrap()
-                .to_string(),
+            attestation_object: response["attestationObject"].as_str().unwrap().to_string(),
             client_data_json: response["clientDataJSON"].as_str().unwrap().to_string(),
             expected_challenge: input["expectedChallenge"].as_str().unwrap().to_string(),
             expected_origin: input["expectedOrigin"].as_str().unwrap().to_string(),
@@ -121,7 +124,16 @@ fn test_authentication_vectors() {
         serde_json::from_str(&data).expect("Failed to parse authentication.json");
 
     for v in &file.vectors {
-        run_authentication_vector(v);
+        run_authentication_vector(v, None);
+    }
+}
+
+#[test]
+fn test_mldsa65_authentication_vectors() {
+    let data = fs::read_to_string("../../spec/vectors/mldsa65_authentication.json").unwrap();
+    let file: VectorFile = serde_json::from_str(&data).unwrap();
+    for v in &file.vectors {
+        run_authentication_vector(v, None);
     }
 }
 
@@ -133,11 +145,12 @@ fn test_hybrid_authentication_vectors() {
         serde_json::from_str(&data).expect("Failed to parse hybrid_authentication.json");
 
     for v in &file.vectors {
-        run_authentication_vector(v);
+        // Historical fixtures have known Open Passkey v0 provenance.
+        run_authentication_vector(v, Some("open-passkey-composite-v0"));
     }
 }
 
-fn run_authentication_vector(v: &Vector) {
+fn run_authentication_vector(v: &Vector, legacy_format: Option<&str>) {
     let input = &v.input;
     let credential = &input["credential"];
     let response = &credential["response"];
@@ -151,6 +164,7 @@ fn run_authentication_vector(v: &Vector) {
         additional_origins: None,
         rp_id: input["rpId"].as_str().unwrap().to_string(),
         stored_public_key_cose: input["storedPublicKeyCose"].as_str().unwrap().to_string(),
+        legacy_credential_format: legacy_format.map(str::to_owned),
         stored_sign_count: input["storedSignCount"].as_u64().unwrap() as u32,
         require_user_verification: false,
     };

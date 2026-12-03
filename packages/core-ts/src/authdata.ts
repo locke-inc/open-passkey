@@ -1,5 +1,7 @@
 import { sha256, constantTimeEqual } from "./util.js";
-import { RPIDMismatchError } from "./errors.js";
+import { RPIDMismatchError, UnsupportedAlgorithmError } from "./errors.js";
+import { decode } from "cbor-x";
+import { cborItemEnd } from "./cbor-boundary.js";
 
 const MIN_AUTH_DATA_LEN = 37;
 
@@ -52,7 +54,20 @@ export function parseAuthenticatorData(
     }
     result.credentialId = authData.slice(offset, offset + credIdLen);
     offset += credIdLen;
-    result.credentialKey = authData.slice(offset);
+    let keyEnd: number;
+    try {
+      keyEnd = cborItemEnd(authData, offset);
+    } catch { throw new UnsupportedAlgorithmError(); }
+    result.credentialKey = authData.slice(offset, keyEnd);
+    if ((flags & 0x80) !== 0) {
+      const extensionBytes = authData.slice(keyEnd);
+      if (extensionBytes.length === 0 || extensionBytes[0] >> 5 !== 5 || cborItemEnd(extensionBytes) !== extensionBytes.length) {
+        throw new Error("invalid authenticator extensions");
+      }
+      decode(extensionBytes);
+    } else if (keyEnd !== authData.length) {
+      throw new Error("authenticator_data_trailing_bytes");
+    }
   }
 
   return result;

@@ -1,20 +1,20 @@
 # open-passkey
 
-An open-source library for adding passkey authentication to any app. Built on [WebAuthn](https://www.w3.org/TR/webauthn-3/) with hybrid post-quantum signature verification (ML-DSA-65-ES256). Available for Go, TypeScript, Python, Java, .NET, Rust, PHP, and Ruby.
+An open-source library for adding passkey authentication to any app. Built on [WebAuthn](https://www.w3.org/TR/webauthn-3/), with ES256 and ML-DSA-65 verification in Go, TypeScript, Python, Java, .NET, Rust, PHP, and Ruby.
 
-> **Status:** Production-ready for ES256 passkeys. Post-quantum algorithms verified but awaiting browser support.
+> **Migration required:** Earlier releases used nonstandard PQ key encodings and advertised a conflicting composite identifier. Read [the migration guide](docs/ALGORITHM_MIGRATION.md) before upgrading an existing credential store. SDK remembered vault unlock is also disabled; fresh PRF evaluation is required.
 
-## Hybrid Post-Quantum Support
+## Algorithm support
 
-open-passkey implements **ML-DSA-65-ES256** hybrid composite signatures ([draft-ietf-jose-pq-composite-sigs](https://datatracker.ietf.org/doc/draft-ietf-jose-pq-composite-sigs/)), combining a NIST-standardized post-quantum algorithm with classical ECDSA in a single credential. Both signature components must verify independently. If either is broken, the other still protects you.
+| Algorithm | COSE alg | Public key encoding | Policy |
+|-----------|----------|---------------------|--------|
+| ML-DSA-65 | `-49` | AKP `kty=7`, raw public key at `-1` | New registration and authentication; [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html) |
+| ES256 | `-7` | EC2 `kty=2`, P-256 | New registration and authentication; classical fallback |
+| Historical Open Passkey composite | historical `-52` | historical `kty=9`, private concatenation format | Existing credentials only, with explicit trusted provenance; re-enroll |
 
-| Algorithm | COSE alg | Status | Go | TS | Python | Java | .NET | Rust | PHP | Ruby |
-|-----------|----------|--------|----|----|--------|------|------|------|-----|------|
-| **ML-DSA-65-ES256** (composite) | `-52` | IETF Draft | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| **ML-DSA-65** (PQ only) | `-49` | NIST FIPS 204 | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
-| **ES256** (ECDSA P-256) | `-7` | Generally Available | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+The historical `-52` composite format is not a standardized PQ composite: [IANA assigns `-52` to ESP512](https://www.iana.org/assignments/cose/cose.xhtml). Historical ML-DSA keys with `kty=8` are also nonstandard. Their bytes are never relabeled or automatically treated as standard keys.
 
-During registration, the server advertises preferred algorithms in `pubKeyCredParams`. During authentication, the core libraries read the COSE `alg` field from the stored credential and dispatch to the correct verifier automatically. No application code changes needed when PQ support arrives in browsers.
+New registrations offer `-49`, then `-7`, and validate the credential public key even with `fmt: "none"`. Standard ML-DSA encoding and pure signatures are independently cross-checked between Noble and CIRCL. This does not establish native browser or platform authenticator support for ML-DSA. The software authenticator in this repository currently produces ES256 credentials.
 
 ## Quick Start
 
@@ -405,60 +405,67 @@ cd examples/rails   && bundle install && bundle exec rackup -p 3005
 - **userHandle:** Cross-checked against credential owner in discoverable flow
 - **Sign count:** Rollback detection per SS7.2
 - **Token binding:** `"present"` rejected, `"supported"` allowed
-- **Algorithm negotiation:** ML-DSA-65-ES256 preferred, ML-DSA-65 second, ES256 fallback
+- **Algorithm negotiation:** ML-DSA-65 (`-49`) preferred, ES256 (`-7`) fallback; legacy formats require explicit stored provenance
 
 ## Vault (PRF)
 
-open-passkey includes an end-to-end encrypted key-value store powered by the WebAuthn [PRF extension](https://w3c.github.io/webauthn/#prf-extension). The server only ever sees ciphertext — encryption keys are derived on the client from the authenticator's hardware secret and never leave the browser.
+open-passkey includes an end-to-end encrypted key-value store powered by the WebAuthn [PRF extension](https://www.w3.org/TR/webauthn-3/#prf-extension). The SDK derives encryption keys locally from credential-specific PRF output and sends encrypted values and blinded key names to the server. Authenticator storage and sync guarantees depend on the credential provider.
 
 ```javascript
 const passkey = new PasskeyClient({ baseUrl: "/passkey" });
 
-// userId is REQUIRED for vault — see "Why userId is required" below
+// Supply userId to use per-credential PRF salts.
 const result = await passkey.authenticate("alice@example.com");
 
 const vault = passkey.vault();
 await vault.setItem("secret", "hunter2");
 const value = await vault.getItem("secret"); // "hunter2"
 
-// Persist the encryption key so the vault survives page refreshes
-await vault.persistKey(); // stores non-extractable CryptoKey in IndexedDB
+// Lock without ending the server session; existing vault instances are revoked.
+await passkey.lock();
 ```
 
-On subsequent page loads, restore the vault without re-authenticating:
+After lock or page reload, perform a new PRF ceremony before opening the vault:
 
 ```javascript
-const vault = await Vault.restore("/passkey");
-if (vault) {
-  const value = await vault.getItem("secret"); // works immediately
-}
+await passkey.authenticate("alice@example.com");
+const unlockedVault = passkey.vault();
+const value = await unlockedVault.getItem("secret");
 ```
 
 ### How it works
 
 1. During registration, the server generates a random 32-byte PRF salt and stores it with the credential
 2. During authentication, the server sends the salt back in the WebAuthn request options (`extensions.prf.evalByCredential`)
-3. The authenticator evaluates `HMAC(credentialSecret, salt)` and returns a 32-byte PRF output
+3. The browser and authenticator evaluate the credential's PRF and return a 32-byte output to the client (CTAP `hmac-secret` uses HMAC-SHA-256 with domain-separated inputs)
 4. The SDK derives an AES-256-GCM key via `HKDF-SHA256(prfOutput, salt="open-passkey-vault", info="aes-256-gcm")`
 5. `setItem` encrypts with a random 12-byte IV; `getItem` decrypts. The server stores opaque ciphertext
 
-### Why userId is required
+### PRF salt selection
 
 PRF salts must be included in the WebAuthn request options *before* `navigator.credentials.get()` is called. To include the correct salt, the server must look up the user's credentials — which requires knowing the userId upfront.
 
-When `authenticate()` is called without a userId (discoverable credentials / OS passkey picker), the server cannot include PRF salts because it doesn't know which credential will be selected. The authentication succeeds, but `prf.results.first` is `undefined` and `vault()` will throw.
+When `authenticate()` is called without a userId (discoverable credentials / OS passkey picker), the server cannot select per-credential salts. A server configured with a global static `PRFSalt` can provide `prf.eval.first` instead. Without that configuration, authentication succeeds without PRF output and `vault()` throws. Different credentials produce different outputs even with the same salt.
 
 **Rule of thumb:** if your app uses the vault, always pass userId to `authenticate()`.
 
-### Persistence
+### Lock and legacy cache migration
 
-The derived CryptoKey is non-extractable — even JavaScript cannot read the raw key bytes. When stored in IndexedDB via `persistKey()`, it can only be used for encrypt/decrypt operations through the Web Crypto API. Call `Vault.clear()` on logout to remove it.
+Remembered unlock is disabled. Non-extractable Web Crypto keys can still be used by JavaScript and do not establish a device-bound release policy. The SDK keeps vault keys in memory, revokes vault instances on `passkey.lock()` and logout, and requires fresh PRF after lock or reload. Logout locks locally even if the server request fails. Applications must call `passkey.lock()` for their lock action; `Vault.clear()` only removes legacy browser caches.
+
+Upgrade applications by removing `persistKey()` calls and replacing restore-on-load with `authenticate()` followed by `vault()`. SDK client construction, ceremonies, lock, and the deprecated methods attempt to erase old `open-passkey` IndexedDB entries. `restore()` always returns `null`, even if storage is unavailable. Deploy this SDK to every consuming application; it cannot revoke keys in old bundles, copied profiles/backups, other applications' caches, or key material retained by application code (including returned `prfOutput`). Previously exposed vault data needs key rotation and re-encryption under the application's migration policy.
 
 | Method | Description |
 |--------|-------------|
-| `vault.persistKey()` | Store the derived CryptoKey in IndexedDB |
-| `Vault.restore(baseUrl, sessionToken?)` | Load a persisted vault (returns `null` if not found) |
-| `Vault.clear()` | Remove the persisted key (call on logout) |
+| `passkey.lock()` | Revoke this client's vaults and PRF output; retain server session |
+| `vault.lock()` | Revoke this individual vault instance |
+| `vault.persistKey()` | Deprecated; erase legacy cache and reject with a fresh-PRF requirement |
+| `Vault.restore(baseUrl, sessionToken?)` | Deprecated; erase legacy cache and always return `null` |
+| `Vault.clear()` | Erase legacy cached keys; does not lock live instances |
+
+### Post-quantum scope
+
+The vault payload uses HKDF-SHA-256 and AES-256-GCM, with no asymmetric key wrapping. These symmetric primitives are suitable building blocks for protecting stored ciphertext against quantum attacks, provided PRF key material remains secret. This is not a guarantee for the whole passkey path: authenticator transport, provider sync/recovery, session authentication, browser integrity, and deployment TLS need separate assessment. In particular, [CTAP PIN/UV protocols](https://fidoalliance.org/specs/fido-v2.3-ps-20260226/fido-client-to-authenticator-protocol-v2.3-ps-20260226.html#pinProto) use P-256 ECDH to protect `hmac-secret` exchange; a recorded exchange can expose PRF output if that key agreement is later broken. Changing the passkey signature algorithm does not change this transport.
 
 ## Testing
 
@@ -496,7 +503,7 @@ cd tools/vecgen && go run main.go -out ../../spec/vectors
 
 ## Roadmap
 
-- [x] ES256 + ML-DSA-65 + ML-DSA-65-ES256 composite verification (8 languages)
+- [x] ES256 + standard ML-DSA-65 verification; explicit migration policy for historical private formats (8 languages)
 - [x] 23 server packages covering 25 frameworks (9 TS, 5 Go, 3 Python, 4 PHP, Rails, Spring, ASP.NET, Axum)
 - [x] 6 frontend SDKs (React, Vue, Svelte, Solid, Angular, vanilla JS)
 - [x] Go HTTP server bindings with pluggable stores

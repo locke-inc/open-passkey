@@ -16,7 +16,7 @@ npm install @open-passkey/core
 |-----------|----------|-------|
 | ES256 (ECDSA P-256) | -7 | Classical, all browsers |
 | ML-DSA-65 (Dilithium3) | -49 | Post-quantum, FIPS 204 |
-| ML-DSA-65-ES256 (composite) | -52 | Hybrid PQ, draft-ietf-jose-pq-composite-sigs |
+| ML-DSA-65-ES256 (composite) | -52 | Legacy private format; explicit stored provenance required |
 
 ## Usage
 
@@ -109,3 +109,7 @@ Verifies a WebAuthn authentication (assertion) ceremony. Automatically dispatche
 ## License
 
 MIT
+
+## Algorithm migration
+
+New registrations accept ES256 or ML-DSA-65 with RFC 9964 AKP `kty=7` (alg `-49`, public bytes at `-1`). Historical `kty=8` ML-DSA and `kty=9`/`-52` composite keys require explicit per-credential provenance for authentication. IANA `-52` means classical ESP512. Do not relabel stored bytes or infer provenance from algorithm identifiers. See [migration and inventory](../../docs/ALGORITHM_MIGRATION.md).

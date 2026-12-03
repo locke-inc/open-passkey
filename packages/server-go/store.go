@@ -1,6 +1,7 @@
 package passkey
 
 import (
+	"github.com/locke-inc/open-passkey/packages/core-go/webauthn"
 	"sync"
 	"time"
 )
@@ -23,12 +24,13 @@ type ChallengeStore interface {
 
 // StoredCredential represents a WebAuthn credential persisted by the relying party.
 type StoredCredential struct {
-	CredentialID  []byte
-	PublicKeyCOSE []byte
-	SignCount     uint32
-	UserID        string
-	PRFSalt       []byte // 32-byte random salt for PRF eval (nil if PRF not used)
-	PRFSupported  bool   // whether this credential was registered with PRF
+	LegacyCredentialFormat webauthn.LegacyCredentialFormat // Trusted enrollment provenance; empty is standards-only.
+	CredentialID           []byte
+	PublicKeyCOSE          []byte
+	SignCount              uint32
+	UserID                 string
+	PRFSalt                []byte // 32-byte random salt for PRF eval (nil if PRF not used)
+	PRFSupported           bool   // whether this credential was registered with PRF
 }
 
 // CredentialStore manages WebAuthn credential persistence.

@@ -33,12 +33,12 @@ class VectorTest extends TestCase
 
     public static function registrationVectors(): array
     {
-        return self::namedVectors('registration.json');
+        return array_merge(self::namedVectors('registration.json'), self::namedVectors('mldsa65_registration.json'));
     }
 
     public static function authenticationVectors(): array
     {
-        return self::namedVectors('authentication.json');
+        return array_merge(self::namedVectors('authentication.json'), self::namedVectors('mldsa65_authentication.json'));
     }
 
     public static function hybridAuthenticationVectors(): array
@@ -100,10 +100,10 @@ class VectorTest extends TestCase
     #[DataProvider('hybridAuthenticationVectors')]
     public function testHybridAuthentication(array $vector): void
     {
-        $this->runAuthenticationVector($vector);
+        $this->runAuthenticationVector($vector, 'open-passkey-composite-v0'); // Known fixture provenance.
     }
 
-    private function runAuthenticationVector(array $vector): void
+    private function runAuthenticationVector(array $vector, ?string $legacyFormat = null): void
     {
         $input = $vector['input'];
         $credential = $input['credential'];
@@ -122,6 +122,7 @@ class VectorTest extends TestCase
                 clientDataJSON: $response['clientDataJSON'],
                 authenticatorData: $response['authenticatorData'],
                 signature: $response['signature'],
+                legacyCredentialFormat: $legacyFormat,
             );
 
             if (isset($vector['expected']['signCount'])) {
@@ -138,6 +139,7 @@ class VectorTest extends TestCase
                     clientDataJSON: $response['clientDataJSON'],
                     authenticatorData: $response['authenticatorData'],
                     signature: $response['signature'],
+                legacyCredentialFormat: $legacyFormat,
                 );
                 $this->fail("Expected error '{$vector['expected']['error']}', got success");
             } catch (WebAuthnException $e) {

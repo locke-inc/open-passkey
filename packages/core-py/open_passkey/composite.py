@@ -1,4 +1,4 @@
-"""ML-DSA-65-ES256 composite (hybrid PQ) signature verification."""
+"""Historical private Open Passkey composite verification; -52 conflicts with IANA ESP512."""
 
 import struct
 

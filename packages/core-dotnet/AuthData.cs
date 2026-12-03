@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using PeterO.Cbor;
 
 namespace OpenPasskey.Core;
 
@@ -62,8 +63,16 @@ internal static class AuthData
             Array.Copy(authData, offset, result.CredentialId, 0, credIdLen);
             offset += credIdLen;
 
-            result.CredentialKey = new byte[authData.Length - offset];
-            Array.Copy(authData, offset, result.CredentialKey, 0, authData.Length - offset);
+            // Read exactly one COSE map; signed extensions remain outside the key.
+            using var stream = new MemoryStream(authData[offset..]);
+            var key = CBORObject.Read(stream);
+            if (key.Type != CBORType.Map) throw new WebAuthnException("unsupported_cose_algorithm");
+            int keyLength = checked((int)stream.Position);
+            result.CredentialKey = authData[offset..(offset + keyLength)];
+            if ((flags & 0x80) != 0 && CBORObject.Read(stream).Type != CBORType.Map)
+                throw new WebAuthnException("invalid_authenticator_data");
+            if (stream.Position != stream.Length)
+                throw new WebAuthnException("invalid_authenticator_data");
         }
 
         return result;

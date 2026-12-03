@@ -26,6 +26,7 @@ def verify_mldsa65_signature(
     auth_data_raw: bytes,
     client_data_hash: bytes,
     sig_bytes: bytes,
+    legacy: bool = False,
 ) -> None:
     """Verify an ML-DSA-65 signature using a COSE key."""
     raw = cbor2.loads(cose_key_bytes)
@@ -34,7 +35,7 @@ def verify_mldsa65_signature(
     alg = raw.get(3)
     pub = raw.get(-1)
 
-    if kty != COSE_KTY_MLDSA or alg != COSE_ALG_MLDSA65:
+    if kty != (8 if legacy else COSE_KTY_MLDSA) or alg != COSE_ALG_MLDSA65 or -2 in raw:
         raise UnsupportedAlgorithmError()
 
     pub_bytes = bytes(pub)
