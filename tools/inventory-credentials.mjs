@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Read a trusted credential-store export; never mutate credential bytes or infer legacy provenance.
 // Build core-ts first: npm run build --prefix packages/core-ts
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { decode } from '../packages/core-ts/node_modules/cbor-x/index.js';
 import { validateCredentialPublicKey, validateRegistrationPublicKey } from '../packages/core-ts/dist/cose.js';
 
@@ -11,6 +11,8 @@ export function inventoryCredential(record) {
   record = record && typeof record === 'object' ? record : {};
   const result = {
     credentialId: record.credentialId ?? null,
+    rpId: record.rpId ?? null,
+    enrolledAt: record.enrolledAt ?? null,
     classification: 'unknown',
     assurance: 'encoding-only',
     verifierPolicy: record.verifierPolicy ?? 'unknown',
@@ -25,7 +27,7 @@ export function inventoryCredential(record) {
     const key = decode(bytes);
     result.alg = Number.isSafeInteger(key?.['3']) ? key['3'] : null;
     result.kty = Number.isSafeInteger(key?.['1']) ? key['1'] : null;
-    validateCredentialPublicKey(bytes, record.legacyCredentialFormat);
+    validateCredentialPublicKey(bytes, record.legacyCredentialFormat ?? undefined);
     if (record.legacyCredentialFormat) {
       // This annotation must come from independently established deployment/enrollment records.
       if (!record.enrollmentProvenance) throw Error('legacy provenance evidence missing');
@@ -42,7 +44,7 @@ export function inventoryCredential(record) {
   return result;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
   const records = JSON.parse(readFileSync(process.argv[2] ?? 0, 'utf8'));
   if (!Array.isArray(records)) throw Error('Expected JSON array of credential-store records');
   const credentials = records.map(inventoryCredential);

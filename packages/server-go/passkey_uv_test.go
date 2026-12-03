@@ -90,13 +90,16 @@ func b64u(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
 // uvRegCeremony builds a fmt=none registration ceremony for rpId
 // example.com. uv controls the UV flag bit.
-func uvRegCeremony(t *testing.T, key *ecdsa.PrivateKey, challenge string, uv bool) (credID, clientDataJSON, attObj string) {
+func uvRegCeremony(t *testing.T, key *ecdsa.PrivateKey, challenge string, uv bool, backupFlags ...byte) (credID, clientDataJSON, attObj string) {
 	t.Helper()
 	credIDBytes := []byte("uv-test-cred-0001")
 	rpHash := sha256.Sum256([]byte("example.com"))
 	var flags byte = 0x41 // UP + AT
 	if uv {
 		flags |= 0x04
+	}
+	if len(backupFlags) > 0 {
+		flags |= backupFlags[0]
 	}
 	authData := append([]byte{}, rpHash[:]...)
 	authData = append(authData, flags, 0, 0, 0, 0)
@@ -180,12 +183,15 @@ func TestRegistrationUserVerificationEnforced(t *testing.T) {
 
 // uvAuthCeremony builds an assertion over the registered key. uv controls
 // the UV flag bit; signCount must exceed the stored count.
-func uvAuthCeremony(t *testing.T, key *ecdsa.PrivateKey, challenge string, uv bool, signCount uint32) (cd, authData, sig string) {
+func uvAuthCeremony(t *testing.T, key *ecdsa.PrivateKey, challenge string, uv bool, signCount uint32, backupFlags ...byte) (cd, authData, sig string) {
 	t.Helper()
 	rpHash := sha256.Sum256([]byte("example.com"))
 	var flags byte = 0x01 // UP
 	if uv {
 		flags |= 0x04
+	}
+	if len(backupFlags) > 0 {
+		flags |= backupFlags[0]
 	}
 	ad := append([]byte{}, rpHash[:]...)
 	ad = append(ad, flags)
