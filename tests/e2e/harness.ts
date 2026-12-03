@@ -65,7 +65,7 @@ export async function runFullCeremony(baseUrl: string, origin: string) {
 
   const createResult = await createCredential({
     ceremony: VERIFIED_SYNCED_CEREMONY,
-      rpId: regOptions.rp.id,
+    rpId: regOptions.rp.id,
     rpName: regOptions.rp.name,
     userId: base64urlDecode(regOptions.user.id),
     userName: username,
@@ -107,7 +107,7 @@ export async function runFullCeremony(baseUrl: string, origin: string) {
   // Step 5: Create assertion with software authenticator
   const assertionResult = await getAssertion({
     ceremony: VERIFIED_SYNCED_CEREMONY,
-      rpId: authOptions.rpId,
+    rpId: authOptions.rpId,
     challenge: base64urlDecode(authOptions.challenge),
     origin,
     credential: createResult.credential,
@@ -137,6 +137,7 @@ export async function runFullCeremony(baseUrl: string, origin: string) {
 }
 
 /**
+ * Drives a discoverable (usernameless) authentication ceremony: begin without
  * userId, assert, then finish. Mirrors the SDK workaround of echoing the
  * challenge back as the finish lookup key (see PasskeyClient.authenticate).
  */
@@ -155,7 +156,7 @@ export async function runDiscoverableCeremony(baseUrl: string, origin: string) {
 
   const createResult = await createCredential({
     ceremony: VERIFIED_SYNCED_CEREMONY,
-      rpId: regOptions.rp.id,
+    rpId: regOptions.rp.id,
     rpName: regOptions.rp.name,
     userId: base64urlDecode(regOptions.user.id),
     userName: username,
@@ -190,7 +191,7 @@ export async function runDiscoverableCeremony(baseUrl: string, origin: string) {
 
   const assertionResult = await getAssertion({
     ceremony: VERIFIED_SYNCED_CEREMONY,
-      rpId: authOptions.rpId,
+    rpId: authOptions.rpId,
     challenge: base64urlDecode(authOptions.challenge),
     origin,
     credential: createResult.credential,
@@ -237,7 +238,7 @@ export async function runInvalidAuthTest(baseUrl: string, origin: string) {
 
   const createResult = await createCredential({
     ceremony: VERIFIED_SYNCED_CEREMONY,
-      rpId: regOptions.rp.id,
+    rpId: regOptions.rp.id,
     rpName: regOptions.rp.name,
     userId: base64urlDecode(regOptions.user.id),
     userName: username,
@@ -263,7 +264,7 @@ export async function runInvalidAuthTest(baseUrl: string, origin: string) {
   // Create a valid assertion
   const assertionResult = await getAssertion({
     ceremony: VERIFIED_SYNCED_CEREMONY,
-      rpId: authOptions.rpId,
+    rpId: authOptions.rpId,
     challenge: base64urlDecode(authOptions.challenge),
     origin,
     credential: createResult.credential,
