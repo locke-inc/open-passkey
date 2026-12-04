@@ -18,7 +18,7 @@ fips205 = { version = "0.5", default-features = false, features = ["slh-dsa-sha2
 ecdsa = { version = "0.17", features = ["der"] }
 # Require the elliptic-curve release whose crypto-bigint floor includes the timing fixes.
 elliptic-curve = { version = "0.14.3", default-features = false }
-sha2 = { version = "0.10", features = ["oid"] }
+sha2 = { version = "0.11", features = ["oid"] }
 ciborium = "0.2"
 base64ct = { version = "1", features = ["alloc"] }
 serde_json = "1"
