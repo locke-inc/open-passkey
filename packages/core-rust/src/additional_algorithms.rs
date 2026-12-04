@@ -18,8 +18,7 @@ pub(crate) fn p384_key(x: &[u8], y: &[u8]) -> Result<p384::ecdsa::VerifyingKey, 
         .map_err(|_| WebAuthnError::UnsupportedCoseAlgorithm)
 }
 
-pub(crate) fn rsa_key(n: &[u8], e: &[u8]) -> Result<rsa::RsaPublicKey, WebAuthnError> {
-    use rsa::traits::PublicKeyParts;
+pub(crate) fn rsa_key(n: &[u8], e: &[u8]) -> Result<rsa::PublicKey, WebAuthnError> {
     if n.len() < 256
         || n.len() > 1024
         || e.is_empty()
@@ -34,16 +33,12 @@ pub(crate) fn rsa_key(n: &[u8], e: &[u8]) -> Result<rsa::RsaPublicKey, WebAuthnE
     if exponent < 3 || exponent > 0x7fff_ffff || exponent & 1 == 0 {
         return Err(WebAuthnError::UnsupportedCoseAlgorithm);
     }
-    let key = rsa::RsaPublicKey::new_with_max_size(
-        rsa::BigUint::from_bytes_be(n),
-        rsa::BigUint::from_bytes_be(e),
-        8192,
+    rsa::PublicKey::new_with_size_limits(
+        rsa::BoxedUint::from_be_slice_vartime(n),
+        rsa::BoxedUint::from_be_slice_vartime(e),
+        2048..=8192,
     )
-    .map_err(|_| WebAuthnError::UnsupportedCoseAlgorithm)?;
-    if key.n().bits() < 2048 || key.n().bits() > 8192 {
-        return Err(WebAuthnError::UnsupportedCoseAlgorithm);
-    }
-    Ok(key)
+    .map_err(|_| WebAuthnError::UnsupportedCoseAlgorithm)
 }
 
 pub(crate) fn verify_es384(
@@ -67,7 +62,7 @@ pub(crate) fn verify_rs256(
     signature: &[u8],
 ) -> Result<(), WebAuthnError> {
     use rsa::signature::Verifier;
-    let key = rsa::pkcs1v15::VerifyingKey::<Sha256>::new(rsa_key(n, e)?);
+    let key = rsa::pkcs1v15::VerifyingKey::<rsa::sha2::Sha256>::new(rsa_key(n, e)?);
     let sig = rsa::pkcs1v15::Signature::try_from(signature)
         .map_err(|_| WebAuthnError::SignatureInvalid)?;
     key.verify(message, &sig)
