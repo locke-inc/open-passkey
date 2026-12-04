@@ -3,7 +3,7 @@ module github.com/locke-inc/open-passkey/packages/core-go
 go 1.25.0
 
 require (
-	github.com/cloudflare/circl v1.6.3
+	github.com/cloudflare/circl v1.6.5
 	github.com/fxamacker/cbor/v2 v2.9.0
 )
 
