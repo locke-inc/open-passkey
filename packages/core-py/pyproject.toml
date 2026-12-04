@@ -18,7 +18,7 @@ classifiers = [
 requires-python = ">=3.10"
 dependencies = [
     "cryptography>=41.0",
-    "cbor2>=5.4",
+    "cbor2>=6.3.0",
 ]
 
 [project.urls]
