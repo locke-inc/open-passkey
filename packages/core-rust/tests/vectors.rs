@@ -152,6 +152,18 @@ fn test_mldsa87_authentication_vectors() {
 }
 
 #[test]
+fn test_mldsa87_cannot_use_legacy_exceptions() {
+    let data = fs::read_to_string("../../spec/vectors/mldsa87_authentication.json").unwrap();
+    let mut file: VectorFile = serde_json::from_str(&data).unwrap();
+    let vector = &mut file.vectors[0];
+    vector.expected.success = false;
+    vector.expected.error = Some("unsupported_cose_algorithm".into());
+    for format in ["open-passkey-mldsa65-v0", "open-passkey-composite-v0"] {
+        run_authentication_vector(vector, Some(format));
+    }
+}
+
+#[test]
 fn test_hybrid_authentication_vectors() {
     let data = fs::read_to_string("../../spec/vectors/hybrid_authentication.json")
         .expect("Failed to read hybrid_authentication.json");
