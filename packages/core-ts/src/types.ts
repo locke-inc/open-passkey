@@ -1,4 +1,6 @@
+/** Experimental SLH uses private COSE -65537; enable only in coordinated deployments. */
 export interface RegistrationInput {
+  experimentalSlhDsa?: boolean;
   rpId: string;
   expectedChallenge: string; // base64url-encoded
   expectedOrigin: string;
@@ -24,6 +26,7 @@ export interface RegistrationResult {
 export type LegacyCredentialFormat = "open-passkey-mldsa65-v0" | "open-passkey-composite-v0";
 
 export interface AuthenticationInput {
+  experimentalSlhDsa?: boolean;
   legacyCredentialFormat?: LegacyCredentialFormat;
   rpId: string;
   expectedChallenge: string; // base64url-encoded

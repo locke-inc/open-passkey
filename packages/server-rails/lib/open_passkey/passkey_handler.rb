@@ -37,11 +37,7 @@ module OpenPasskey
           name: username,
           displayName: username
         },
-        pubKeyCredParams: [
-          { type: "public-key", alg: -50 },
-          { type: "public-key", alg: -49 },
-          { type: "public-key", alg: -7 }
-        ],
+        pubKeyCredParams: (@config.experimental_slh_dsa ? [-50, -65537, -35, -257, -7] : [-50, -35, -257, -7]).map { |alg| { type: "public-key", alg: alg } },
         authenticatorSelection: {
           residentKey: "preferred",
           userVerification: "preferred"
@@ -87,6 +83,7 @@ module OpenPasskey
           rp_id: @config.rp_id,
           expected_challenge: expected_challenge,
           expected_origin: @config.origin,
+          experimental_slh_dsa: @config.experimental_slh_dsa,
           client_data_json: response["clientDataJSON"] || "",
           attestation_object: response["attestationObject"] || ""
         )
@@ -174,6 +171,7 @@ module OpenPasskey
           rp_id: @config.rp_id,
           expected_challenge: challenge,
           expected_origin: @config.origin,
+          experimental_slh_dsa: @config.experimental_slh_dsa,
           stored_public_key_cose: stored.public_key_cose,
           stored_sign_count: stored.sign_count,
           legacy_credential_format: stored.legacy_credential_format,

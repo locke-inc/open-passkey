@@ -26,7 +26,7 @@ Homepage = "https://github.com/locke-inc/open-passkey"
 Repository = "https://github.com/locke-inc/open-passkey"
 
 [project.optional-dependencies]
-pq = ["liboqs-python>=0.14"]
+pq = ["liboqs-python>=0.16.0.2"]
 dev = ["pytest>=9.0.3"]
 
 [tool.pytest.ini_options]

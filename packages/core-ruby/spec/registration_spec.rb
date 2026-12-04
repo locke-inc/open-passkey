@@ -10,6 +10,12 @@ RSpec.describe "Registration vectors" do
   data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/mldsa65_registration.json", __dir__)))["vectors"]
   data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/mldsa87_registration.json", __dir__)))["vectors"]
 
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/es384_registration.json", __dir__)))["vectors"]
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/rsa3072_registration.json", __dir__)))["vectors"]
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/slhdsa128s_registration.json", __dir__)))["vectors"]
+
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/rsa2048_registration.json", __dir__)))["vectors"]
+
   data["vectors"].each do |vector|
     it vector["name"] do
       input = vector["input"]
@@ -23,7 +29,8 @@ RSpec.describe "Registration vectors" do
           expected_challenge: input["expectedChallenge"],
           expected_origin: input["expectedOrigin"],
           client_data_json: response["clientDataJSON"],
-          attestation_object: response["attestationObject"]
+          experimental_slh_dsa: input.fetch("experimentalSlhDsa", false),
+        attestation_object: response["attestationObject"]
         )
 
         if expected["credentialId"]
@@ -45,7 +52,8 @@ RSpec.describe "Registration vectors" do
             expected_challenge: input["expectedChallenge"],
             expected_origin: input["expectedOrigin"],
             client_data_json: response["clientDataJSON"],
-            attestation_object: response["attestationObject"]
+            experimental_slh_dsa: input.fetch("experimentalSlhDsa", false),
+        attestation_object: response["attestationObject"]
           )
         }.to raise_error(OpenPasskey::WebAuthnError) { |e|
           expect(e.code).to eq(expected["error"])

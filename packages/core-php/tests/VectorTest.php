@@ -33,12 +33,12 @@ class VectorTest extends TestCase
 
     public static function registrationVectors(): array
     {
-        return array_merge(self::namedVectors('registration.json'), self::namedVectors('mldsa65_registration.json'), self::namedVectors('mldsa87_registration.json'));
+        return array_merge(self::namedVectors('registration.json'), self::namedVectors('mldsa65_registration.json'), self::namedVectors('mldsa87_registration.json'), self::namedVectors('es384_registration.json'), self::namedVectors('rsa3072_registration.json'), self::namedVectors('rsa2048_registration.json'), self::namedVectors('slhdsa128s_registration.json'));
     }
 
     public static function authenticationVectors(): array
     {
-        return array_merge(self::namedVectors('authentication.json'), self::namedVectors('mldsa65_authentication.json'), self::namedVectors('mldsa87_authentication.json'));
+        return array_merge(self::namedVectors('authentication.json'), self::namedVectors('mldsa65_authentication.json'), self::namedVectors('mldsa87_authentication.json'), self::namedVectors('es384_authentication.json'), self::namedVectors('rsa3072_authentication.json'), self::namedVectors('rsa2048_authentication.json'), self::namedVectors('slhdsa128s_authentication.json'));
     }
 
     public static function hybridAuthenticationVectors(): array
@@ -60,6 +60,7 @@ class VectorTest extends TestCase
                 expectedOrigin: $input['expectedOrigin'],
                 clientDataJSON: $response['clientDataJSON'],
                 attestationObject: $response['attestationObject'],
+                experimentalSlhDsa: $input['experimentalSlhDsa'] ?? false,
             );
 
             $expected = $vector['expected'];
@@ -83,6 +84,7 @@ class VectorTest extends TestCase
                     expectedOrigin: $input['expectedOrigin'],
                     clientDataJSON: $response['clientDataJSON'],
                     attestationObject: $response['attestationObject'],
+                experimentalSlhDsa: $input['experimentalSlhDsa'] ?? false,
                 );
                 $this->fail("Expected error '{$vector['expected']['error']}', got success");
             } catch (WebAuthnException $e) {
@@ -123,6 +125,7 @@ class VectorTest extends TestCase
                 clientDataJSON: $response['clientDataJSON'],
                 authenticatorData: $response['authenticatorData'],
                 signature: $response['signature'],
+                experimentalSlhDsa: $input['experimentalSlhDsa'] ?? false,
                 legacyCredentialFormat: $legacyFormat,
             );
 
@@ -140,6 +143,7 @@ class VectorTest extends TestCase
                     clientDataJSON: $response['clientDataJSON'],
                     authenticatorData: $response['authenticatorData'],
                     signature: $response['signature'],
+                experimentalSlhDsa: $input['experimentalSlhDsa'] ?? false,
                 legacyCredentialFormat: $legacyFormat,
                 );
                 $this->fail("Expected error '{$vector['expected']['error']}', got success");

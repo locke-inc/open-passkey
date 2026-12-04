@@ -14,6 +14,7 @@ public class RegistrationInput {
     private final String clientDataJSON;
     private final String attestationObject;
     private final boolean requireUserVerification;
+    private boolean experimentalSlhDsa;
 
     public RegistrationInput(String rpId, String expectedChallenge, String expectedOrigin,
                              String clientDataJSON, String attestationObject) {
@@ -46,4 +47,7 @@ public class RegistrationInput {
     public String getClientDataJSON() { return clientDataJSON; }
     public String getAttestationObject() { return attestationObject; }
     public boolean isRequireUserVerification() { return requireUserVerification; }
+    /** Trusted server configuration, never copied from ceremony JSON. */
+    public RegistrationInput withExperimentalSlhDsa(boolean enabled) { this.experimentalSlhDsa = enabled; return this; }
+    public boolean isExperimentalSlhDsa() { return experimentalSlhDsa; }
 }

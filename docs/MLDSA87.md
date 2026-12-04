@@ -16,8 +16,9 @@ availability, or post-quantum security of every transport and recovery mechanism
   empty context**. Return the raw 4627-byte signature. The WebAuthn client-data
   hash is part of the message; do not prehash that entire message or substitute
   HashML-DSA, a legacy Dilithium algorithm, DER, or a composite wrapper.
-- Server registration options prefer `-50`, then `-49` (ML-DSA-65), then `-7`
-  (ES256). This preserves classical compatibility; it does not require PQ for
+- Server registration options prefer `-50`, then `-35` (P-384), `-257` (RSA),
+  and `-7` (ES256). Explicit experimental SLH opt-in inserts private `-65537`
+  after `-50`. ML-DSA-65 remains supported for existing credentials. This preserves classical compatibility; it does not require PQ for
   every login. Never relabel an existing ES256/65 key as 87.
 
 ## Software authenticator integration
@@ -82,3 +83,5 @@ establish an approved solution. Sources:
 [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final),
 [CAVP](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program),
 [CNSA guidance](https://www.nsa.gov/Cybersecurity/Post-Quantum-Cybersecurity-Resources/).
+
+Current extended policy: [algorithm order, private SLH profile and RSA compatibility](ALGORITHM_POLICY.md).

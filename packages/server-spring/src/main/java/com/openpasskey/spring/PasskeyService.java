@@ -86,11 +86,11 @@ public class PasskeyService {
             "name", username,
             "displayName", username
         ));
-        options.put("pubKeyCredParams", List.of(
-            Map.of("type", "public-key", "alg", -50),
-            Map.of("type", "public-key", "alg", -49),
-            Map.of("type", "public-key", "alg", -7)
-        ));
+        List<Map<String, Object>> algorithms = new ArrayList<>();
+        for (int alg : props.isExperimentalSlhDsa() ? new int[]{-50, -65537, -35, -257, -7} : new int[]{-50, -35, -257, -7}) {
+            algorithms.add(Map.of("type", "public-key", "alg", alg));
+        }
+        options.put("pubKeyCredParams", algorithms);
         options.put("authenticatorSelection", Map.of(
             "residentKey", "preferred",
             "userVerification", "preferred"
@@ -132,7 +132,7 @@ public class PasskeyService {
             response.get("clientDataJSON"),
             response.get("attestationObject"),
             false
-        ));
+        ).withExperimentalSlhDsa(props.isExperimentalSlhDsa()));
 
         boolean prfEnabled = prfSupported != null && prfSupported;
         byte[] prfSaltBytes = prfEnabled ? b64urlDecode(storedPrfSalt) : null;
@@ -226,7 +226,7 @@ public class PasskeyService {
             response.get("authenticatorData"),
             response.get("signature"),
             false
-        ).withLegacyCredentialFormat(stored.legacyCredentialFormat()));
+        ).withLegacyCredentialFormat(stored.legacyCredentialFormat()).withExperimentalSlhDsa(props.isExperimentalSlhDsa()));
 
         credentialStore.update(stored.withSignCount(result.getSignCount()));
 

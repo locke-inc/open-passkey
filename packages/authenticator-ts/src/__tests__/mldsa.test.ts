@@ -71,5 +71,5 @@ it("honors requested ordering, retains old ES256 records, and never substitutes 
   const legacy = { ...credential }; delete legacy.algorithm;
   const assertion = await getAssertion(request(legacy));
   expect(bytes(assertion.response.signature).length).toBeLessThan(80);
-  await expect(create([-8, -257])).rejects.toThrow("No supported algorithm");
+  await expect(create([-8, -36])).rejects.toThrow("No supported algorithm");
 });

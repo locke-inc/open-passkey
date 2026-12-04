@@ -1,0 +1,195 @@
+{
+  "description": "Independent rsa3072 WebAuthn registration fixtures.",
+  "provenance": {
+    "implementation": "Node.js native crypto",
+    "publicTestPrivateKey": "tools/fixtures/rsa3072-public-test-private-key.pem",
+    "warning": "Public deterministic test seed; never use in production.",
+    "profile": "WebAuthn RS256 (-257), 3072-bit modulus, SHA-256, strict PKCS#1 v1.5 signature; public fixture private key."
+  },
+  "vectors": [
+    {
+      "name": "valid_rsa3072_registration",
+      "description": "Canonical public key with none attestation.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMzA3Mi1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "credential": {
+          "id": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiY25OaE16QTNNaTFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVkB5aN5pvbur7mlXjeMEYA04nUeaC-rny0wqxPSElWGzhlHRQAAAAAAAAAAAAAAAAAAAAAAAAAAAB5yc2EzMDcyLWluZGVwZW5kZW50LWNyZWRlbnRpYWykAQMDOQEAIFkBgKU784ouLYqFhaaF7UsMsKDk-S6SyqB1Qd2ML5nbg8zUd6B5csOGCElMWALp-8BMtl-AgO2BykuStSshvuTKFnPHLmqiQtHDNkbHNQiU8mJ7hhkWP1_LuQNfrax8sl7cFFzW8Xe_CMeB9nixQXAnw5XoyKraZZWPhRlzosJ7iIMtYNbF59bquz6Z0euZxzv9nLMil7kx5AhkgHluEjLX9LFk8ebl86Bd-1j6VS9_Hf-5eMS1nnnJG0jD4D8Rt9V5nitiAy8C_QWZgEx4tzt287hXTKKl1OYVhWBpGZpZUs2AQnNJd1rG4sX6OZV-lanly9Dx0ZbHeVJDnFp3H8xpVnqmp9_3IGLR7TlFC8YxOOBIvSkSysberC8WWHL_6K3IPKjRDyRZ2gst3i8xHWTtCQIRf4h-YucNsk1mGP8EC9OUHidDZzGieKMs6yPzB8sSnexoleGma18sShfshHtt5c2vwSpIbgLboO7fccnND_gxtI0f8pq1q_5nKZZfdlhZsyFDAQAB"
+          }
+        }
+      },
+      "expected": {
+        "success": true,
+        "publicKeyCose": "pAEDAzkBACBZAYClO_OKLi2KhYWmhe1LDLCg5PkuksqgdUHdjC-Z24PM1HegeXLDhghJTFgC6fvATLZfgIDtgcpLkrUrIb7kyhZzxy5qokLRwzZGxzUIlPJie4YZFj9fy7kDX62sfLJe3BRc1vF3vwjHgfZ4sUFwJ8OV6Miq2mWVj4UZc6LCe4iDLWDWxefW6rs-mdHrmcc7_ZyzIpe5MeQIZIB5bhIy1_SxZPHm5fOgXftY-lUvfx3_uXjEtZ55yRtIw-A_EbfVeZ4rYgMvAv0FmYBMeLc7dvO4V0yipdTmFYVgaRmaWVLNgEJzSXdaxuLF-jmVfpWp5cvQ8dGWx3lSQ5xadx_MaVZ6pqff9yBi0e05RQvGMTjgSL0pEsrG3qwvFlhy_-ityDyo0Q8kWdoLLd4vMR1k7QkCEX-IfmLnDbJNZhj_BAvTlB4nQ2cxonijLOsj8wfLEp3saJXhpmtfLEoX7IR7beXNr8EqSG4C26Du33HJzQ_4MbSNH_Katav-ZymWX3ZYWbMhQwEAAQ"
+      }
+    },
+    {
+      "name": "valid_rsa3072_packed_self_registration",
+      "description": "Packed self-attestation uses the same negotiated credential algorithm.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMzA3Mi1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "credential": {
+          "id": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiY25OaE16QTNNaTFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "attestationObject": "o2NmbXRmcGFja2VkZ2F0dFN0bXSiY2FsZzkBAGNzaWdZAYAhzbMWh7n3Poz-18m04sQcKuUSleHGagourSQwoxHBWd5x0tIAjJmY4W4SY2WHUiPEAbY6jo69phy5IWhre1b0i-2tmkbrWRB_0l0Nim5G0LtVK2vA_pVz7sszVh_EM2DBwF8dpCJSNyeksAbZOA3vjxFlssZkaAnOzX25pOid7h7AqkCFUrSjtDvoki4jcLlMtI66u2DzLPWBwNtf_1MmFmSDF1eWNVwVh_UK5J8v1JROUJ60qX1Up3sUvgY4xgXMkI22wtNC3y5dBpJM627EOHOyA4IvZ_l1-D0ufd8K-8D6gMKTsIOpjG-sYtrKYt04QDpfa7q4n9vpSbCH-c9Yf5eaFoFRN2b9L8-NeH3LVvj4zibfvbTySTmemMxGfbSTmXDZglVXyV2B0_xJAMFT5l55bgKeNtJ2WtaOJ-6P2lb3CawsYfpryXqHFt-L1MzoBXFcP-OV4xVzpvR5Jr1kxCEu-8BURheaEioZKsoErJs18rmqc7__4FyJR97RyWNoYXV0aERhdGFZAeWjeab27q-5pV43jBGANOJ1Hmgvq58tMKsT0hJVhs4ZR0UAAAAAAAAAAAAAAAAAAAAAAAAAAAAecnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFspAEDAzkBACBZAYClO_OKLi2KhYWmhe1LDLCg5PkuksqgdUHdjC-Z24PM1HegeXLDhghJTFgC6fvATLZfgIDtgcpLkrUrIb7kyhZzxy5qokLRwzZGxzUIlPJie4YZFj9fy7kDX62sfLJe3BRc1vF3vwjHgfZ4sUFwJ8OV6Miq2mWVj4UZc6LCe4iDLWDWxefW6rs-mdHrmcc7_ZyzIpe5MeQIZIB5bhIy1_SxZPHm5fOgXftY-lUvfx3_uXjEtZ55yRtIw-A_EbfVeZ4rYgMvAv0FmYBMeLc7dvO4V0yipdTmFYVgaRmaWVLNgEJzSXdaxuLF-jmVfpWp5cvQ8dGWx3lSQ5xadx_MaVZ6pqff9yBi0e05RQvGMTjgSL0pEsrG3qwvFlhy_-ityDyo0Q8kWdoLLd4vMR1k7QkCEX-IfmLnDbJNZhj_BAvTlB4nQ2cxonijLOsj8wfLEp3saJXhpmtfLEoX7IR7beXNr8EqSG4C26Du33HJzQ_4MbSNH_Katav-ZymWX3ZYWbMhQwEAAQ"
+          }
+        }
+      },
+      "expected": {
+        "success": true,
+        "publicKeyCose": "pAEDAzkBACBZAYClO_OKLi2KhYWmhe1LDLCg5PkuksqgdUHdjC-Z24PM1HegeXLDhghJTFgC6fvATLZfgIDtgcpLkrUrIb7kyhZzxy5qokLRwzZGxzUIlPJie4YZFj9fy7kDX62sfLJe3BRc1vF3vwjHgfZ4sUFwJ8OV6Miq2mWVj4UZc6LCe4iDLWDWxefW6rs-mdHrmcc7_ZyzIpe5MeQIZIB5bhIy1_SxZPHm5fOgXftY-lUvfx3_uXjEtZ55yRtIw-A_EbfVeZ4rYgMvAv0FmYBMeLc7dvO4V0yipdTmFYVgaRmaWVLNgEJzSXdaxuLF-jmVfpWp5cvQ8dGWx3lSQ5xadx_MaVZ6pqff9yBi0e05RQvGMTjgSL0pEsrG3qwvFlhy_-ityDyo0Q8kWdoLLd4vMR1k7QkCEX-IfmLnDbJNZhj_BAvTlB4nQ2cxonijLOsj8wfLEp3saJXhpmtfLEoX7IR7beXNr8EqSG4C26Du33HJzQ_4MbSNH_Katav-ZymWX3ZYWbMhQwEAAQ"
+      }
+    },
+    {
+      "name": "reject_rsa3072_packed_self_algorithm_mismatch_registration",
+      "description": "Packed self-attestation algorithm must match the credential key.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMzA3Mi1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "credential": {
+          "id": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiY25OaE16QTNNaTFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "attestationObject": "o2NmbXRmcGFja2VkZ2F0dFN0bXSiY2FsZyZjc2lnWQGAIc2zFoe59z6M_tfJtOLEHCrlEpXhxmoKLq0kMKMRwVnecdLSAIyZmOFuEmNlh1IjxAG2Oo6OvaYcuSFoa3tW9IvtrZpG61kQf9JdDYpuRtC7VStrwP6Vc-7LM1YfxDNgwcBfHaQiUjcnpLAG2TgN748RZbLGZGgJzs19uaTone4ewKpAhVK0o7Q76JIuI3C5TLSOurtg8yz1gcDbX_9TJhZkgxdXljVcFYf1CuSfL9SUTlCetKl9VKd7FL4GOMYFzJCNtsLTQt8uXQaSTOtuxDhzsgOCL2f5dfg9Ln3fCvvA-oDCk7CDqYxvrGLaymLdOEA6X2u6uJ_b6Umwh_nPWH-XmhaBUTdm_S_PjXh9y1b4-M4m37208kk5npjMRn20k5lw2YJVV8ldgdP8SQDBU-ZeeW4CnjbSdlrWjifuj9pW9wmsLGH6a8l6hxbfi9TM6AVxXD_jleMVc6b0eSa9ZMQhLvvAVEYXmhIqGSrKBKybNfK5qnO__-BciUfe0cljaGF1dGhEYXRhWQHlo3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUdFAAAAAAAAAAAAAAAAAAAAAAAAAAAAHnJzYTMwNzItaW5kZXBlbmRlbnQtY3JlZGVudGlhbKQBAwM5AQAgWQGApTvzii4tioWFpoXtSwywoOT5LpLKoHVB3YwvmduDzNR3oHlyw4YISUxYAun7wEy2X4CA7YHKS5K1KyG-5MoWc8cuaqJC0cM2Rsc1CJTyYnuGGRY_X8u5A1-trHyyXtwUXNbxd78Ix4H2eLFBcCfDlejIqtpllY-FGXOiwnuIgy1g1sXn1uq7PpnR65nHO_2csyKXuTHkCGSAeW4SMtf0sWTx5uXzoF37WPpVL38d_7l4xLWeeckbSMPgPxG31XmeK2IDLwL9BZmATHi3O3bzuFdMoqXU5hWFYGkZmllSzYBCc0l3Wsbixfo5lX6VqeXL0PHRlsd5UkOcWncfzGlWeqan3_cgYtHtOUULxjE44Ei9KRLKxt6sLxZYcv_orcg8qNEPJFnaCy3eLzEdZO0JAhF_iH5i5w2yTWYY_wQL05QeJ0NnMaJ4oyzrI_MHyxKd7GiV4aZrXyxKF-yEe23lza_BKkhuAtug7t9xyc0P-DG0jR_ymrWr_mcpll92WFmzIUMBAAE"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    },
+    {
+      "name": "reject_rsa3072_private_parameter_registration",
+      "description": "Reject private parameter at registration.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMzA3Mi1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "credential": {
+          "id": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiY25OaE16QTNNaTFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVkB6KN5pvbur7mlXjeMEYA04nUeaC-rny0wqxPSElWGzhlHRQAAAAAAAAAAAAAAAAAAAAAAAAAAAB5yc2EzMDcyLWluZGVwZW5kZW50LWNyZWRlbnRpYWylAQMDOQEAIFkBgKU784ouLYqFhaaF7UsMsKDk-S6SyqB1Qd2ML5nbg8zUd6B5csOGCElMWALp-8BMtl-AgO2BykuStSshvuTKFnPHLmqiQtHDNkbHNQiU8mJ7hhkWP1_LuQNfrax8sl7cFFzW8Xe_CMeB9nixQXAnw5XoyKraZZWPhRlzosJ7iIMtYNbF59bquz6Z0euZxzv9nLMil7kx5AhkgHluEjLX9LFk8ebl86Bd-1j6VS9_Hf-5eMS1nnnJG0jD4D8Rt9V5nitiAy8C_QWZgEx4tzt287hXTKKl1OYVhWBpGZpZUs2AQnNJd1rG4sX6OZV-lanly9Dx0ZbHeVJDnFp3H8xpVnqmp9_3IGLR7TlFC8YxOOBIvSkSysberC8WWHL_6K3IPKjRDyRZ2gst3i8xHWTtCQIRf4h-YucNsk1mGP8EC9OUHidDZzGieKMs6yPzB8sSnexoleGma18sShfshHtt5c2vwSpIbgLboO7fccnND_gxtI0f8pq1q_5nKZZfdlhZsyFDAQABIkEB"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    },
+    {
+      "name": "reject_rsa3072_optional_parameter_registration",
+      "description": "Reject optional parameter at registration.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMzA3Mi1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "credential": {
+          "id": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiY25OaE16QTNNaTFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVkB6qN5pvbur7mlXjeMEYA04nUeaC-rny0wqxPSElWGzhlHRQAAAAAAAAAAAAAAAAAAAAAAAAAAAB5yc2EzMDcyLWluZGVwZW5kZW50LWNyZWRlbnRpYWylAQMCQ2tpZAM5AQAgWQGApTvzii4tioWFpoXtSwywoOT5LpLKoHVB3YwvmduDzNR3oHlyw4YISUxYAun7wEy2X4CA7YHKS5K1KyG-5MoWc8cuaqJC0cM2Rsc1CJTyYnuGGRY_X8u5A1-trHyyXtwUXNbxd78Ix4H2eLFBcCfDlejIqtpllY-FGXOiwnuIgy1g1sXn1uq7PpnR65nHO_2csyKXuTHkCGSAeW4SMtf0sWTx5uXzoF37WPpVL38d_7l4xLWeeckbSMPgPxG31XmeK2IDLwL9BZmATHi3O3bzuFdMoqXU5hWFYGkZmllSzYBCc0l3Wsbixfo5lX6VqeXL0PHRlsd5UkOcWncfzGlWeqan3_cgYtHtOUULxjE44Ei9KRLKxt6sLxZYcv_orcg8qNEPJFnaCy3eLzEdZO0JAhF_iH5i5w2yTWYY_wQL05QeJ0NnMaJ4oyzrI_MHyxKd7GiV4aZrXyxKF-yEe23lza_BKkhuAtug7t9xyc0P-DG0jR_ymrWr_mcpll92WFmzIUMBAAE"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    },
+    {
+      "name": "reject_rsa3072_algorithm_confusion_registration",
+      "description": "Reject algorithm confusion at registration.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMzA3Mi1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "credential": {
+          "id": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiY25OaE16QTNNaTFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVkB46N5pvbur7mlXjeMEYA04nUeaC-rny0wqxPSElWGzhlHRQAAAAAAAAAAAAAAAAAAAAAAAAAAAB5yc2EzMDcyLWluZGVwZW5kZW50LWNyZWRlbnRpYWykAQMDJiBZAYClO_OKLi2KhYWmhe1LDLCg5PkuksqgdUHdjC-Z24PM1HegeXLDhghJTFgC6fvATLZfgIDtgcpLkrUrIb7kyhZzxy5qokLRwzZGxzUIlPJie4YZFj9fy7kDX62sfLJe3BRc1vF3vwjHgfZ4sUFwJ8OV6Miq2mWVj4UZc6LCe4iDLWDWxefW6rs-mdHrmcc7_ZyzIpe5MeQIZIB5bhIy1_SxZPHm5fOgXftY-lUvfx3_uXjEtZ55yRtIw-A_EbfVeZ4rYgMvAv0FmYBMeLc7dvO4V0yipdTmFYVgaRmaWVLNgEJzSXdaxuLF-jmVfpWp5cvQ8dGWx3lSQ5xadx_MaVZ6pqff9yBi0e05RQvGMTjgSL0pEsrG3qwvFlhy_-ityDyo0Q8kWdoLLd4vMR1k7QkCEX-IfmLnDbJNZhj_BAvTlB4nQ2cxonijLOsj8wfLEp3saJXhpmtfLEoX7IR7beXNr8EqSG4C26Du33HJzQ_4MbSNH_Katav-ZymWX3ZYWbMhQwEAAQ"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    },
+    {
+      "name": "reject_rsa3072_noncanonical_registration",
+      "description": "Reject noncanonical at registration.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMzA3Mi1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "credential": {
+          "id": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiY25OaE16QTNNaTFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVkB5qN5pvbur7mlXjeMEYA04nUeaC-rny0wqxPSElWGzhlHRQAAAAAAAAAAAAAAAAAAAAAAAAAAAB5yc2EzMDcyLWluZGVwZW5kZW50LWNyZWRlbnRpYWykGAEDAzkBACBZAYClO_OKLi2KhYWmhe1LDLCg5PkuksqgdUHdjC-Z24PM1HegeXLDhghJTFgC6fvATLZfgIDtgcpLkrUrIb7kyhZzxy5qokLRwzZGxzUIlPJie4YZFj9fy7kDX62sfLJe3BRc1vF3vwjHgfZ4sUFwJ8OV6Miq2mWVj4UZc6LCe4iDLWDWxefW6rs-mdHrmcc7_ZyzIpe5MeQIZIB5bhIy1_SxZPHm5fOgXftY-lUvfx3_uXjEtZ55yRtIw-A_EbfVeZ4rYgMvAv0FmYBMeLc7dvO4V0yipdTmFYVgaRmaWVLNgEJzSXdaxuLF-jmVfpWp5cvQ8dGWx3lSQ5xadx_MaVZ6pqff9yBi0e05RQvGMTjgSL0pEsrG3qwvFlhy_-ityDyo0Q8kWdoLLd4vMR1k7QkCEX-IfmLnDbJNZhj_BAvTlB4nQ2cxonijLOsj8wfLEp3saJXhpmtfLEoX7IR7beXNr8EqSG4C26Du33HJzQ_4MbSNH_Katav-ZymWX3ZYWbMhQwEAAQ"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    },
+    {
+      "name": "reject_rsa3072_rsa1024_modulus_registration",
+      "description": "Reject rsa1024 modulus at registration.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMzA3Mi1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "credential": {
+          "id": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMzA3Mi1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiY25OaE16QTNNaTFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVjko3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUdFAAAAAAAAAAAAAAAAAAAAAAAAAAAAHnJzYTMwNzItaW5kZXBlbmRlbnQtY3JlZGVudGlhbKQBAwM5AQAgWICmp9_3IGLR7TlFC8YxOOBIvSkSysberC8WWHL_6K3IPKjRDyRZ2gst3i8xHWTtCQIRf4h-YucNsk1mGP8EC9OUHidDZzGieKMs6yPzB8sSnexoleGma18sShfshHtt5c2vwSpIbgLboO7fccnND_gxtI0f8pq1q_5nKZZfdlhZsyFDAQAB"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    }
+  ]
+}

@@ -607,7 +607,7 @@ describe("createCredential edge cases", () => {
         userName: "test",
         challenge: randomChallenge(),
         origin: ORIGIN,
-        algorithms: [-8, -257], // EdDSA, RS256 -- not supported
+        algorithms: [-8, -36], // EdDSA, ES512 -- not supported
         ceremony: VERIFIED_SYNCED_CEREMONY,
       }),
     ).rejects.toThrow("No supported algorithm");

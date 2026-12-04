@@ -3,11 +3,12 @@
 module OpenPasskey
   module Packed
     class << self
-      def verify(att_stmt, auth_data, client_data_json_raw, credential_key)
+      def verify(att_stmt, auth_data, client_data_json_raw, credential_key, experimental_slh_dsa = false)
         if att_stmt["x5c"]
           verify_full_attestation(att_stmt, auth_data, client_data_json_raw)
         else
-          Signature.verify(credential_key, auth_data, client_data_json_raw, att_stmt["sig"])
+          raise WebAuthnError.new("unsupported_cose_algorithm") unless att_stmt["alg"] == CborDecoder.decode(credential_key)[3]
+          Signature.verify(credential_key, auth_data, client_data_json_raw, att_stmt["sig"], nil, experimental_slh_dsa)
         end
       end
 

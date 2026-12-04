@@ -1,6 +1,7 @@
 import * as cborg from "cborg";
+import { slh_dsa_sha2_128s } from "@noble/post-quantum/slh-dsa.js";
 import { ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
-import { ALG_ES256, ALG_MLDSA65, ALG_MLDSA87, encodeMLDSAPublicKey } from "./cose.js";
+import { ALG_ES256, ALG_ES384, ALG_RS256, ALG_MLDSA65, ALG_MLDSA87, ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S, encodeMLDSAPublicKey, encodeSLHDSAPublicKey } from "./cose.js";
 import { p1363ToDer } from "./der.js";
 import { sha256, base64urlEncode, concatBytes, uint32BE, toArrayBuffer } from "./util.js";
 import type { GetAssertionInput, GetAssertionResult, StoredCredential } from "./types.js";
@@ -45,27 +46,35 @@ export async function getAssertion(input: GetAssertionInput): Promise<GetAsserti
   const publicKey = cborg.decode(credential.publicKeyCose, { useMaps: true }) as Map<number, unknown>;
   if (!(publicKey instanceof Map) || publicKey.get(3) !== algorithm) throw new Error("Stored credential algorithm mismatch");
   let signature: Uint8Array;
-  if (algorithm === ALG_MLDSA87 || algorithm === ALG_MLDSA65) {
+  if (algorithm === ALG_MLDSA87 || algorithm === ALG_MLDSA65 || algorithm === ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S) {
+    const slh = algorithm === ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S;
+    if (slh && input.experimentalSlhDsa !== true) throw new Error("Experimental SLH-DSA requires explicit opt-in");
+    if (credential.privateKeyPkcs8.length || credential.publicKeySpki.length) throw new Error("Unexpected classical key material on PQ credential");
     const seed = credential.privateKeySeed;
-    if (!(seed instanceof Uint8Array) || seed.length !== 32) throw new Error("ML-DSA requires a 32-byte privateKeySeed");
-    const implementation = algorithm === ALG_MLDSA87 ? ml_dsa87 : ml_dsa65;
+    if (!(seed instanceof Uint8Array) || seed.length !== (slh ? 48 : 32)) throw new Error("Invalid PQ privateKeySeed length");
+    const implementation = slh ? slh_dsa_sha2_128s : algorithm === ALG_MLDSA87 ? ml_dsa87 : ml_dsa65;
     const { publicKey: derivedPublicKey, secretKey } = implementation.keygen(seed);
     try {
-      const encoded = encodeMLDSAPublicKey(algorithm, derivedPublicKey);
-      if (encoded.length !== credential.publicKeyCose.length || encoded.some((value, index) => value !== credential.publicKeyCose[index])) throw new Error("ML-DSA seed does not match credential public key");
-      // Pure ML-DSA, empty context. Noble uses fresh WebCrypto hedging entropy.
+      const encoded = algorithm === ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S ? encodeSLHDSAPublicKey(derivedPublicKey) : encodeMLDSAPublicKey(algorithm, derivedPublicKey);
+      if (encoded.length !== credential.publicKeyCose.length || encoded.some((value, index) => value !== credential.publicKeyCose[index])) throw new Error("PQ seed does not match credential public key");
+      // Pure FIPS 204/205 with empty context; never substitute the internal/prehash signer.
       signature = implementation.sign(signatureBase, secretKey);
     } finally { secretKey.fill(0); }
-  } else if (algorithm === ALG_ES256) {
-    if (credential.privateKeySeed !== undefined) throw new Error("Unexpected ML-DSA seed on ES256 credential");
+  } else if (algorithm === ALG_ES256 || algorithm === ALG_ES384 || algorithm === ALG_RS256) {
+    if (credential.privateKeySeed !== undefined) throw new Error("Unexpected PQ seed on classical credential");
     const privateKey = await globalThis.crypto.subtle.importKey(
       "pkcs8", toArrayBuffer(credential.privateKeyPkcs8),
-      { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"],
+      algorithm === ALG_RS256 ? { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" } : { name: "ECDSA", namedCurve: algorithm === ALG_ES384 ? "P-384" : "P-256" }, false, ["sign"],
     );
-    const p1363Sig = new Uint8Array(await globalThis.crypto.subtle.sign(
-      { name: "ECDSA", hash: "SHA-256" }, privateKey, toArrayBuffer(signatureBase),
+    if (algorithm === ALG_RS256) {
+      const bits = (privateKey.algorithm as RsaKeyAlgorithm).modulusLength;
+      if (bits < 2048 || bits > 8192) throw new Error("RSA signing requires 2048–8192 bits");
+    }
+    const rawSignature = new Uint8Array(await globalThis.crypto.subtle.sign(
+      algorithm === ALG_RS256 ? { name: "RSASSA-PKCS1-v1_5" } : { name: "ECDSA", hash: algorithm === ALG_ES384 ? "SHA-384" : "SHA-256" },
+      privateKey, toArrayBuffer(signatureBase),
     ));
-    signature = p1363ToDer(p1363Sig);
+    signature = algorithm === ALG_RS256 ? rawSignature : p1363ToDer(rawSignature);
   } else { throw new Error("Unsupported stored credential algorithm"); }
 
   const now = new Date().toISOString();

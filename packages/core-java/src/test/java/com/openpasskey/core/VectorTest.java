@@ -53,6 +53,10 @@ public class VectorTest {
         JsonNode root = loadVectors("registration.json");
         ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("mldsa65_registration.json").get("vectors"));
         ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("mldsa87_registration.json").get("vectors"));
+        ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("es384_registration.json").get("vectors"));
+        ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("rsa3072_registration.json").get("vectors"));
+        ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("slhdsa128s_registration.json").get("vectors"));
+        ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("rsa2048_registration.json").get("vectors"));
         JsonNode vectors = root.get("vectors");
         List<DynamicTest> tests = new ArrayList<>();
 
@@ -71,7 +75,7 @@ public class VectorTest {
                             input.get("expectedOrigin").asText(),
                             response.get("clientDataJSON").asText(),
                             response.get("attestationObject").asText()
-                    ));
+                    ).withExperimentalSlhDsa(input.path("experimentalSlhDsa").asBoolean(false)));
 
                     assertTrue(expected.get("success").asBoolean(),
                             "Expected failure but verification succeeded");
@@ -108,6 +112,10 @@ public class VectorTest {
         tests.addAll(buildAuthenticationTests("authentication.json", "authentication"));
         tests.addAll(buildAuthenticationTests("mldsa65_authentication.json", "mldsa65"));
         tests.addAll(buildAuthenticationTests("mldsa87_authentication.json", "mldsa87"));
+        tests.addAll(buildAuthenticationTests("es384_authentication.json", "es384"));
+        tests.addAll(buildAuthenticationTests("rsa3072_authentication.json", "rsa3072"));
+        tests.addAll(buildAuthenticationTests("rsa2048_authentication.json", "rsa2048"));
+        tests.addAll(buildAuthenticationTests("slhdsa128s_authentication.json", "slhdsa128s"));
         return tests;
     }
 
@@ -142,7 +150,7 @@ public class VectorTest {
                             response.get("clientDataJSON").asText(),
                             response.get("authenticatorData").asText(),
                             response.get("signature").asText()
-                    ).withLegacyCredentialFormat(input.has("legacyCredentialFormat") ? input.get("legacyCredentialFormat").asText() : ("hybrid".equals(prefix) ? "open-passkey-composite-v0" : null)));
+                    ).withLegacyCredentialFormat(input.has("legacyCredentialFormat") ? input.get("legacyCredentialFormat").asText() : ("hybrid".equals(prefix) ? "open-passkey-composite-v0" : null)).withExperimentalSlhDsa(input.path("experimentalSlhDsa").asBoolean(false)));
 
                     assertTrue(expected.get("success").asBoolean(),
                             "Expected failure but verification succeeded");

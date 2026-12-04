@@ -88,3 +88,7 @@ MIT
 ## Algorithm migration
 
 New registrations accept ES256 or ML-DSA-65 with RFC 9964 AKP `kty=7` (alg `-49`, public bytes at `-1`). Historical `kty=8` ML-DSA and `kty=9`/`-52` composite keys require explicit per-credential provenance for authentication. IANA `-52` means classical ESP512. Do not relabel stored bytes or infer provenance from algorithm identifiers. See [migration and inventory](../../docs/ALGORITHM_MIGRATION.md).
+
+## Algorithm policy
+
+ML-DSA-87 is preferred, followed by ES384, RSA, and ES256 last. RSA-2048 credentials remain supported; the software authenticator generates RSA-4096. Private-use SLH-DSA-SHA2-128s is disabled by default and requires trusted producer/verifier opt-in. See [algorithm policy](../../docs/ALGORITHM_POLICY.md) for exact configuration names, formats and identifier status.

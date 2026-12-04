@@ -24,6 +24,7 @@ public class PasskeyProperties {
     private int challengeLength = 32;
     private long challengeTimeoutSeconds = 300;
     private boolean allowMultipleCredentials = false;
+    private boolean experimentalSlhDsa = false;
 
     // Session properties
     private String sessionSecret;
@@ -51,6 +52,9 @@ public class PasskeyProperties {
 
     public long getChallengeTimeoutSeconds() { return challengeTimeoutSeconds; }
     public void setChallengeTimeoutSeconds(long challengeTimeoutSeconds) { this.challengeTimeoutSeconds = challengeTimeoutSeconds; }
+
+    public boolean isExperimentalSlhDsa() { return experimentalSlhDsa; }
+    public void setExperimentalSlhDsa(boolean value) { experimentalSlhDsa = value; }
 
     public boolean isAllowMultipleCredentials() { return allowMultipleCredentials; }
     public void setAllowMultipleCredentials(boolean allowMultipleCredentials) { this.allowMultipleCredentials = allowMultipleCredentials; }

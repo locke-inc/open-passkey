@@ -1,5 +1,6 @@
 use ciborium::Value;
 
+use crate::additional_algorithms;
 use crate::authdata;
 use crate::base64url;
 use crate::clientdata;
@@ -36,7 +37,17 @@ fn get_cose_bytes(map: &[(Value, Value)], key: i128) -> Option<Vec<u8>> {
 fn validate_public_key(
     map: &[(Value, Value)],
     legacy_format: Option<&str>,
+    experimental_slh_dsa: bool,
 ) -> Result<(), WebAuthnError> {
+    // Never let a duplicate integer label select a different key view.
+    let mut labels = std::collections::HashSet::new();
+    for (key, _) in map {
+        if let Value::Integer(label) = key {
+            if !labels.insert(i128::from(*label)) {
+                return Err(WebAuthnError::UnsupportedCoseAlgorithm);
+            }
+        }
+    }
     let kty = get_cose_int_value(map, 1);
     let alg = get_cose_int_value(map, 3);
     let pub_key = get_cose_bytes(map, -1);
@@ -59,6 +70,22 @@ fn validate_public_key(
     } else if kty == Some(7) && matches!(alg, Some(-49) | Some(-50)) {
         let size = if alg == Some(-50) { 2592 } else { 1952 };
         pub_key.as_ref().map_or(false, |p| p.len() == size) && !has(-2)
+    } else if kty == Some(7) && alg == Some(-65537) {
+        experimental_slh_dsa && pub_key.as_ref().map_or(false, |p| p.len() == 32) && !has(-2)
+    } else if kty == Some(3) && alg == Some(-257) {
+        let n = get_cose_bytes(map, -1).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
+        let e = get_cose_bytes(map, -2).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
+        additional_algorithms::rsa_key(&n, &e)?;
+        !labels.iter().any(|label| *label <= -3)
+    } else if kty == Some(2)
+        && alg == Some(-35)
+        && get_cose_int_value(map, -1) == Some(2)
+        && !has(-4)
+    {
+        let x = get_cose_bytes(map, -2).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
+        let y = get_cose_bytes(map, -3).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
+        additional_algorithms::p384_key(&x, &y)?;
+        true
     } else {
         kty == Some(2)
             && alg == Some(-7)
@@ -74,25 +101,36 @@ fn validate_public_key(
     }
 }
 
-fn validate_registration_key(data: &[u8], map: &[(Value, Value)]) -> Result<(), WebAuthnError> {
-    validate_public_key(map, None)?;
+fn validate_registration_key(
+    data: &[u8],
+    map: &[(Value, Value)],
+    experimental_slh_dsa: bool,
+) -> Result<(), WebAuthnError> {
+    validate_public_key(map, None, experimental_slh_dsa)?;
     let alg = get_cose_int_value(map, 3);
-    let mut expected = if matches!(alg, Some(-49) | Some(-50)) {
-        let mut key = if alg == Some(-50) {
-            vec![0xa3, 1, 7, 3, 0x38, 0x31, 0x20, 0x59, 0x0a, 0x20]
-        } else {
-            vec![0xa3, 1, 7, 3, 0x38, 0x30, 0x20, 0x59, 7, 0xa0]
-        };
-        key.extend_from_slice(&get_cose_bytes(map, -1).unwrap());
-        key
+    let required: &[i128] = if matches!(alg, Some(-49) | Some(-50) | Some(-65537)) {
+        &[1, 3, -1]
+    } else if alg == Some(-257) {
+        &[1, 3, -1, -2]
     } else {
-        let mut key = vec![0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21, 0x58, 0x20];
-        key.extend_from_slice(&get_cose_bytes(map, -2).unwrap());
-        key.extend_from_slice(&[0x22, 0x58, 0x20]);
-        key.extend_from_slice(&get_cose_bytes(map, -3).unwrap());
-        key
+        &[1, 3, -1, -2, -3]
     };
-    if data == expected.as_mut_slice() {
+    if map.len() != required.len() {
+        return Err(WebAuthnError::UnsupportedCoseAlgorithm);
+    }
+    let canonical_fields = required
+        .iter()
+        .map(|label| {
+            map.iter()
+                .find(|(key, _)| matches!(key, Value::Integer(i) if i128::from(*i) == *label))
+                .cloned()
+                .ok_or(WebAuthnError::UnsupportedCoseAlgorithm)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut expected = Vec::new();
+    ciborium::into_writer(&Value::Map(canonical_fields), &mut expected)
+        .map_err(|_| WebAuthnError::UnsupportedCoseAlgorithm)?;
+    if data == expected.as_slice() {
         Ok(())
     } else {
         Err(WebAuthnError::UnsupportedCoseAlgorithm)
@@ -181,7 +219,9 @@ pub fn verify_registration(input: RegistrationInput) -> Result<RegistrationResul
     let credential_key: Value = ciborium::from_reader(cred_public_key_bytes.as_slice())
         .map_err(|_| WebAuthnError::UnsupportedCoseAlgorithm)?;
     match &credential_key {
-        Value::Map(map) => validate_registration_key(&cred_public_key_bytes, map)?,
+        Value::Map(map) => {
+            validate_registration_key(&cred_public_key_bytes, map, input.experimental_slh_dsa)?
+        }
         _ => return Err(WebAuthnError::UnsupportedCoseAlgorithm),
     }
 
@@ -197,6 +237,7 @@ pub fn verify_registration(input: RegistrationInput) -> Result<RegistrationResul
                 &auth_data_bytes,
                 &client_data.raw_bytes,
                 &cred_public_key_bytes,
+                input.experimental_slh_dsa,
             )?;
         }
         _ => {
@@ -246,7 +287,32 @@ pub fn verify_authentication(
     let stored_key_bytes = base64url::decode(&input.stored_public_key_cose)?;
     let signature_bytes = base64url::decode(&input.signature)?;
 
-    let cose_key: Value = ciborium::from_reader(stored_key_bytes.as_slice())
+    verify_signature(
+        &stored_key_bytes,
+        &auth_data_bytes,
+        &client_data.raw_bytes,
+        &signature_bytes,
+        input.legacy_credential_format.as_deref(),
+        input.experimental_slh_dsa,
+    )?;
+
+    Ok(AuthenticationResult {
+        sign_count: auth_data.sign_count,
+        backup_eligible: auth_data.backup_eligible(),
+        backup_state: auth_data.backup_state(),
+    })
+}
+
+/// Shared credential signature routing for assertions and packed self-attestation.
+pub(crate) fn verify_signature(
+    stored_key_bytes: &[u8],
+    auth_data_bytes: &[u8],
+    client_data_raw: &[u8],
+    signature_bytes: &[u8],
+    legacy_format: Option<&str>,
+    experimental_slh_dsa: bool,
+) -> Result<(), WebAuthnError> {
+    let cose_key: Value = ciborium::from_reader(stored_key_bytes)
         .map_err(|e| WebAuthnError::InvalidInput(format!("invalid COSE key CBOR: {}", e)))?;
 
     let map = match &cose_key {
@@ -254,45 +320,46 @@ pub fn verify_authentication(
         _ => return Err(WebAuthnError::InvalidInput("COSE key not a map".into())),
     };
 
-    validate_public_key(map, input.legacy_credential_format.as_deref())?;
+    validate_public_key(map, legacy_format, experimental_slh_dsa)?;
     let alg = get_cose_int_value(map, cose::COSE_KEY_ALG)
         .ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
 
     match alg {
+        cose::COSE_ALG_ES384 => {
+            let x = get_cose_bytes(map, -2).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
+            let y = get_cose_bytes(map, -3).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
+            let message = additional_algorithms::webauthn_message(auth_data_bytes, client_data_raw);
+            additional_algorithms::verify_es384(&x, &y, &message, signature_bytes)?;
+        }
+        cose::COSE_ALG_RS256 => {
+            let n = get_cose_bytes(map, -1).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
+            let e = get_cose_bytes(map, -2).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
+            let message = additional_algorithms::webauthn_message(auth_data_bytes, client_data_raw);
+            additional_algorithms::verify_rs256(&n, &e, &message, signature_bytes)?;
+        }
+        cose::COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S => {
+            let public = get_cose_bytes(map, -1).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
+            let message = additional_algorithms::webauthn_message(auth_data_bytes, client_data_raw);
+            additional_algorithms::verify_experimental_slhdsa(&public, &message, signature_bytes)?;
+        }
         cose::COSE_ALG_ES256 => {
             let x = get_cose_bytes(map, cose::COSE_KEY_X)
                 .ok_or_else(|| WebAuthnError::InvalidInput("missing x in COSE key".into()))?;
             let y = get_cose_bytes(map, cose::COSE_KEY_Y)
                 .ok_or_else(|| WebAuthnError::InvalidInput("missing y in COSE key".into()))?;
 
-            es256::verify_es256(
-                &x,
-                &y,
-                &auth_data_bytes,
-                &client_data.raw_bytes,
-                &signature_bytes,
-            )?;
+            es256::verify_es256(&x, &y, auth_data_bytes, client_data_raw, signature_bytes)?;
         }
         cose::COSE_ALG_MLDSA65 => {
             let pub_key = get_cose_bytes(map, cose::COSE_KEY_PUB)
                 .ok_or_else(|| WebAuthnError::InvalidInput("missing pub in COSE key".into()))?;
 
-            mldsa65::verify_mldsa65(
-                &pub_key,
-                &auth_data_bytes,
-                &client_data.raw_bytes,
-                &signature_bytes,
-            )?;
+            mldsa65::verify_mldsa65(&pub_key, auth_data_bytes, client_data_raw, signature_bytes)?;
         }
         cose::COSE_ALG_MLDSA87 => {
             let pub_key = get_cose_bytes(map, cose::COSE_KEY_PUB)
                 .ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
-            mldsa87::verify_mldsa87(
-                &pub_key,
-                &auth_data_bytes,
-                &client_data.raw_bytes,
-                &signature_bytes,
-            )?;
+            mldsa87::verify_mldsa87(&pub_key, auth_data_bytes, client_data_raw, signature_bytes)?;
         }
         cose::COSE_ALG_COMPOSITE_MLDSA65_ES256 => {
             let pub_key = get_cose_bytes(map, cose::COSE_KEY_PUB)
@@ -300,9 +367,9 @@ pub fn verify_authentication(
 
             composite::verify_composite(
                 &pub_key,
-                &auth_data_bytes,
-                &client_data.raw_bytes,
-                &signature_bytes,
+                auth_data_bytes,
+                client_data_raw,
+                signature_bytes,
             )?;
         }
         _ => {
@@ -310,9 +377,5 @@ pub fn verify_authentication(
         }
     }
 
-    Ok(AuthenticationResult {
-        sign_count: auth_data.sign_count,
-        backup_eligible: auth_data.backup_eligible(),
-        backup_state: auth_data.backup_state(),
-    })
+    Ok(())
 }

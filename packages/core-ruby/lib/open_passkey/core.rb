@@ -18,3 +18,7 @@ require_relative "webauthn"
 
 module OpenPasskey
 end
+
+require_relative "es384"
+require_relative "rs256"
+require_relative "slhdsa"

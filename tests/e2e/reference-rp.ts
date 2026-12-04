@@ -56,6 +56,7 @@ export interface ReferenceRelyingPartyOptions {
   origin?: string;
   now?: () => number;
   challengeSeed?: string;
+  experimentalSlhDsa?: boolean;
 }
 
 export interface AuthenticationRequest {
@@ -101,6 +102,7 @@ export class ReferenceRelyingParty {
   readonly rpName: string;
   readonly origin: string;
 
+  private readonly experimentalSlhDsa: boolean;
   private readonly now: () => number;
   private readonly challengeSeed: string;
   private challengeSequence = 0;
@@ -109,6 +111,7 @@ export class ReferenceRelyingParty {
   private readonly ceremonies = new Map<string, PendingCeremony>();
 
   constructor(options: ReferenceRelyingPartyOptions = {}) {
+    this.experimentalSlhDsa = options.experimentalSlhDsa === true;
     this.rpId = options.rpId ?? "rp.example.test";
     this.rpName = options.rpName ?? "Reference RP";
     this.origin = options.origin ?? `https://${this.rpId}`;
@@ -136,7 +139,7 @@ export class ReferenceRelyingParty {
         id: new TextEncoder().encode(input.userId),
         name: input.userName,
       },
-      algorithms: [-50, -49, -7],
+      algorithms: this.experimentalSlhDsa ? [-50, -65537, -35, -257, -7] : [-50, -35, -257, -7],
     };
   }
 
@@ -150,6 +153,7 @@ export class ReferenceRelyingParty {
       rpId: this.rpId,
       expectedChallenge: bytes(pending.challenge),
       expectedOrigin: this.origin,
+      experimentalSlhDsa: this.experimentalSlhDsa,
       clientDataJSON: response.clientDataJSON,
       attestationObject: response.attestationObject,
     });
@@ -247,6 +251,7 @@ export class ReferenceRelyingParty {
       rpId: this.rpId,
       expectedChallenge: bytes(pending.challenge),
       expectedOrigin: this.origin,
+      experimentalSlhDsa: this.experimentalSlhDsa,
       storedPublicKeyCose: credential.publicKeyCose,
       storedSignCount: credential.signCount,
       clientDataJSON: response.clientDataJSON,

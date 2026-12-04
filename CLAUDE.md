@@ -41,15 +41,29 @@ open-passkey/
 ## Cryptographic Algorithms
 
 ### Supported
-| Algorithm | COSE alg | COSE kty | Implementation | Notes |
-|-----------|----------|----------|----------------|-------|
-| Historical Open Passkey composite | historical -52 | historical 9 | Legacy verification only | Nonstandard; -52 is IANA ESP512, explicit trusted provenance required |
-| ML-DSA-87 (FIPS 204) | -50 | 7 (AKP) | Go, TS, Python, Java, .NET, Rust, PHP, Ruby | Pure ML-DSA, empty context; not FIPS 140 validated |
-| ML-DSA-65 (FIPS 204) | -49 | 7 (AKP) | Go, TS, Python, Java, .NET, Rust | Post-quantum, FIPS 204 |
-| ES256 (ECDSA P-256) | -7 | 2 (EC2) | Go, TS, Python, Java, .NET, Rust | Classical, all browsers support |
+
+See [algorithm policy](docs/ALGORITHM_POLICY.md) for formats, backend requirements
+and SLH standards research. All eight cores verify:
+
+| Algorithm | COSE alg | COSE kty | Notes |
+|-----------|----------|----------|-------|
+| ML-DSA-87 | -50 | 7 (AKP) | Default first choice, pure FIPS 204 |
+| Experimental SLH-DSA-SHA2-128s | private -65537 | 7 (AKP) | Pure FIPS 205; trusted producer/verifier opt-in |
+| ES384 | -35 | 2 (EC2), crv=2 | P-384, SHA-384, DER signatures |
+| RS256 | -257 | 3 (RSA) | SHA-256 / PKCS1v1.5; verifier 2048–8192 bits, producer 4096 |
+| ES256 | -7 | 2 (EC2), crv=1 | Final compatibility fallback |
+| ML-DSA-65 | -49 | 7 (AKP) | Existing credentials and explicit producer requests |
+| Historical composite | historical -52 | historical 9 | Explicit trusted legacy provenance only |
 
 ### Algorithm Negotiation
-All server bindings offer ML-DSA-87 (-50), ML-DSA-65 (-49), then ES256 (-7). This is preference, not a PQ requirement. The software authenticator creates ML-DSA-87 and ES256; native authenticator support is independent. Registration validates required key fields and encoding even for fmt=none. Authentication requires explicit per-credential legacyCredentialFormat provenance for historical kty8/-49 or kty9/-52 bytes; unknowns fail closed. See [migration](docs/ALGORITHM_MIGRATION.md).
+
+Default server registration offers are `[-50,-35,-257,-7]`; trusted experimental
+SLH opt-in changes them to `[-50,-65537,-35,-257,-7]`. Client ceremony JSON cannot
+enable this policy. Never use draft SLH placeholders -51/-52, assigned to
+ESP384/ESP512. Keep standard ML-DSA-65 and historical credentials verifiable;
+never relabel them. Packed self-attestation must match the credential algorithm.
+RSA-2048 remains supported for backwards compatibility. A compatibility offer
+list is not a PQ-only authentication policy. See [migration](docs/ALGORITHM_MIGRATION.md).
 
 ### ML-DSA-87 / ML-DSA-65 COSE Key Format
 ```
@@ -156,7 +170,7 @@ PRF output is credential-specific; hardware protection and provider sync/recover
 - **Provider shorthand**: `PasskeyClient` accepts `PasskeyClientConfig` with three modes: `{ baseUrl }` (self-hosted), `{ provider, rpId }` (hosted backend like Locke Gateway), or error if neither. The `PROVIDERS` const maps provider names to URLs (e.g., `"locke-gateway"` → `"https://gateway.locke.id/passkey"`). When `rpId` is set, the SDK includes it in every `begin` request body.
 - **IIFE bundle**: `sdk-js` builds an IIFE bundle (`dist/open-passkey.iife.js`) exposing `window.OpenPasskey.PasskeyClient`. Server-only examples (Go, Python, Rust, .NET, Java, Node.js) serve this via `examples/shared/passkey.js` for `<script>` tag usage.
 - **Python server architecture**: `server-py` (`open_passkey_server`) contains shared business logic (`PasskeyHandler`, stores, config, base64url helpers). Framework packages (`server-flask`, `server-fastapi`, `server-django`) are thin wrappers that delegate to `PasskeyHandler`. Each uses src-layout for editable installs.
-- **core-py CI / liboqs**: `liboqs-python` (the Python wrapper) requires a C `liboqs` shared library. The wrapper's auto-install is broken (tries to clone a non-existent tag), so CI builds liboqs from source pinned to a specific commit. When upgrading `liboqs-python` in `pyproject.toml`, update the commit SHA and cache key in `.github/workflows/ci.yml`.
+- **core-py CI / liboqs**: Optional PQ verification uses liboqs-python >=0.16.0.2 with liboqs 0.16.0 pinned by exact release commit in CI. Pure FIPS 205 SLH support requires `SLH_DSA_PURE_SHA2_128S`; never alias old SPHINCS+. PHP/Ruby use the same pinned native backend. Upgrade library, wrapper and CI cache pins together.
 - **core-go dependencies**: Go stdlib `crypto` + `fxamacker/cbor/v2` (CBOR) + `cloudflare/circl` (ML-DSA-65).
 - **core-ts dependencies**: Node `crypto` + `cbor-x` (CBOR) + `@noble/post-quantum` (ML-DSA-65). Import with `.js` extension: `from "@noble/post-quantum/ml-dsa.js"`.
 - **authenticator-ts role**: Software authenticator for testing/CI. Produces `attestationObject`, `clientDataJSON`, `authenticatorData`, and `signature` outputs. Not a core protocol library — it *generates* WebAuthn responses rather than *verifying* them.

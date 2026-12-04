@@ -99,7 +99,7 @@ public final class WebAuthn {
                     "BS flag set without BE flag");
         }
 
-        validateRegistrationKey(parsed.coseKeyBytes);
+        validateRegistrationKey(parsed.coseKeyBytes, input.isExperimentalSlhDsa());
 
         // 9. Verify packed attestation if present
         if ("packed".equals(fmt) && attStmt != null) {
@@ -117,6 +117,7 @@ public final class WebAuthn {
             } else {
                 // Self-attestation: verify with credential public key
                 Map<Object, Object> coseKey = parseCoseKey(parsed.coseKeyBytes);
+                if (!java.util.Objects.equals(attStmt.get("alg"), coseKey.get(3))) throw new WebAuthnException("unsupported_cose_algorithm", "Packed self algorithm mismatch");
                 PackedAttestation.verifySelfAttestation(coseKey, authData, clientDataJSONRaw,
                         (byte[]) attStmt.get("sig"));
             }
@@ -177,7 +178,7 @@ public final class WebAuthn {
         // 7. Verify signature
         byte[] storedKeyCoseBytes = Base64Url.decode(input.getStoredPublicKeyCose());
         Map<Object, Object> coseKey = parseCoseKey(storedKeyCoseBytes);
-        validatePublicKey(coseKey, input.getLegacyCredentialFormat());
+        validatePublicKey(coseKey, input.getLegacyCredentialFormat(), input.isExperimentalSlhDsa());
         int alg = ((Number) coseKey.get(CoseConstants.LABEL_ALG)).intValue();
 
         byte[] clientDataHash = AuthData.sha256(clientDataJSONRaw);
@@ -191,6 +192,20 @@ public final class WebAuthn {
                 if (!valid) {
                     throw new WebAuthnException("signature_invalid", "ES256 signature invalid");
                 }
+                break;
+            }
+            case CoseConstants.ALG_RS256: {
+                if (!RS256.verify(coseKey, verifyData, signature)) throw new WebAuthnException("signature_invalid", "Signature invalid");
+                break;
+            }
+            case CoseConstants.ALG_ES384: {
+                if (!ES384.verify(ES384.publicKeyFromCose(coseKey), verifyData, signature))
+                    throw new WebAuthnException("signature_invalid", "Signature invalid");
+                break;
+            }
+            case CoseConstants.ALG_EXPERIMENTAL_SLHDSA_SHA2_128S: {
+                if (!SLHDSA.verify((byte[]) coseKey.get(-1), verifyData, signature))
+                    throw new WebAuthnException("signature_invalid", "Signature invalid");
                 break;
             }
             case CoseConstants.ALG_MLDSA65: {
@@ -270,11 +285,17 @@ public final class WebAuthn {
         }
     }
 
-    private static void validateRegistrationKey(byte[] data) throws WebAuthnException {
+    private static void validateRegistrationKey(byte[] data, boolean experimentalSlhDsa) throws WebAuthnException {
         Map<Object, Object> key = parseCoseKey(data);
-        validatePublicKey(key, null);
+        validatePublicKey(key, null, experimentalSlhDsa);
         byte[] expected;
-        if (Integer.valueOf(-50).equals(key.get(3))) {
+        if (Integer.valueOf(-257).equals(key.get(3))) {
+            expected = concat(concat(new byte[]{(byte)0xa4,1,3,3,0x39,1,0,0x20}, canonicalBytes((byte[])key.get(-1))), concat(new byte[]{0x21},canonicalBytes((byte[])key.get(-2))));
+        } else if (Integer.valueOf(-65537).equals(key.get(3))) {
+            expected = concat(new byte[]{(byte)0xa3,1,7,3,0x3a,0,1,0,0,0x20,0x58,0x20}, (byte[])key.get(-1));
+        } else if (Integer.valueOf(-35).equals(key.get(3))) {
+            expected = concat(concat(new byte[]{(byte)0xa5,1,2,3,0x38,0x22,0x20,2,0x21,0x58,0x30},(byte[])key.get(-2)),concat(new byte[]{0x22,0x58,0x30},(byte[])key.get(-3)));
+        } else if (Integer.valueOf(-50).equals(key.get(3))) {
             expected = concat(new byte[]{(byte)0xa3, 1, 7, 3, 0x38, 0x31, 0x20, 0x59, 0x0a, 0x20}, (byte[]) key.get(-1));
         } else if (Integer.valueOf(-49).equals(key.get(3))) {
             expected = concat(new byte[]{(byte)0xa3, 1, 7, 3, 0x38, 0x30, 0x20, 0x59, 7, (byte)0xa0}, (byte[]) key.get(-1));
@@ -285,7 +306,8 @@ public final class WebAuthn {
             throw new WebAuthnException("unsupported_cose_algorithm", "Noncanonical credential public key");
     }
 
-    static void validatePublicKey(Map<Object, Object> key, String legacyFormat) throws WebAuthnException {
+    static void validatePublicKey(Map<Object,Object> key, String legacyFormat) throws WebAuthnException { validatePublicKey(key, legacyFormat, false); }
+    static void validatePublicKey(Map<Object, Object> key, String legacyFormat, boolean experimentalSlhDsa) throws WebAuthnException {
         Object kty = key.get(1), alg = key.get(3), pub = key.get(-1);
         boolean valid = false;
         if (legacyFormat != null) {
@@ -295,6 +317,13 @@ public final class WebAuthn {
             valid = ("open-passkey-mldsa65-v0".equals(legacyFormat) || "open-passkey-composite-v0".equals(legacyFormat))
                 && Integer.valueOf(expectedKty).equals(kty) && Integer.valueOf(expectedAlg).equals(alg)
                 && pub instanceof byte[] && ((byte[]) pub).length == size && !key.containsKey(-2);
+        } else if (Integer.valueOf(3).equals(kty) && Integer.valueOf(-257).equals(alg)) {
+            valid = RS256.validKey(key);
+        } else if (experimentalSlhDsa && Integer.valueOf(7).equals(kty) && Integer.valueOf(-65537).equals(alg)) {
+            valid = pub instanceof byte[] && ((byte[])pub).length == 32 && !key.containsKey(-2);
+        } else if (Integer.valueOf(2).equals(kty) && Integer.valueOf(-35).equals(alg) && Integer.valueOf(2).equals(pub)) {
+            valid = key.get(-2) instanceof byte[] && ((byte[])key.get(-2)).length == 48 && key.get(-3) instanceof byte[] && ((byte[])key.get(-3)).length == 48 && !key.containsKey(-4);
+            if (valid) ES384.publicKeyFromCose(key);
         } else if (Integer.valueOf(7).equals(kty) && Integer.valueOf(-50).equals(alg)) {
             valid = pub instanceof byte[] && ((byte[]) pub).length == MLDSA87.PUBLIC_KEY_SIZE && !key.containsKey(-2);
         } else if (Integer.valueOf(7).equals(kty) && Integer.valueOf(-49).equals(alg)) {
@@ -306,6 +335,10 @@ public final class WebAuthn {
         if (!valid) throw new WebAuthnException("unsupported_cose_algorithm", "Invalid credential public key profile");
     }
 
+    private static byte[] canonicalBytes(byte[] value) {
+        byte[] prefix = value.length < 24 ? new byte[]{(byte)(0x40+value.length)} : (value.length<=255 ? new byte[]{0x58,(byte)value.length} : new byte[]{0x59,(byte)(value.length>>8),(byte)value.length});
+        return concat(prefix,value);
+    }
     private static byte[] concat(byte[] a, byte[] b) {
         byte[] result = new byte[a.length + b.length];
         System.arraycopy(a, 0, result, 0, a.length);

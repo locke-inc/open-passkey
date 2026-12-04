@@ -28,6 +28,7 @@ class PasskeyConfig:
     allow_multiple_credentials: bool = False
     additional_origins: list[str] | None = None
     session: SessionConfig | None = None
+    experimental_slh_dsa: bool = False
 
     def __post_init__(self):
         if not self.rp_id:

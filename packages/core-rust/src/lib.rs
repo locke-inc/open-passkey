@@ -4,6 +4,7 @@ pub mod clientdata;
 pub mod composite;
 pub mod cose;
 pub mod es256;
+mod additional_algorithms;
 pub mod mldsa65;
 pub mod mldsa87;
 pub mod packed;

@@ -14,21 +14,21 @@ export interface ClientExtensionResults {
 }
 
 /** Absent on historical ES256 records. New records persist the negotiated algorithm. */
-export type CredentialAlgorithm = -7 | -49 | -50;
+export type CredentialAlgorithm = -7 | -35 | -257 | -49 | -50 | -65537;
 
 export interface StoredCredential {
   algorithm?: CredentialAlgorithm;
-  /** FIPS 204 key-generation seed (32 bytes); present only for ML-DSA. */
+  /** ML-DSA seed (32 bytes) or experimental SLH-DSA-SHA2-128s seed (48 bytes). */
   privateKeySeed?: Uint8Array;
   credentialId: Uint8Array;
   rpId: string;
   rpName: string;
   userId: Uint8Array | null;
   userName: string;
-  /** ES256 PKCS8 bytes; empty for ML-DSA, which uses privateKeySeed. */
+  /** Classical PKCS8 bytes; empty for PQ credentials, which use privateKeySeed. */
   privateKeyPkcs8: Uint8Array;
   publicKeyCose: Uint8Array;
-  /** ES256 SPKI bytes; empty for ML-DSA. publicKeyCose is authoritative. */
+  /** Classical SPKI bytes; empty for PQ. publicKeyCose is authoritative. */
   publicKeySpki: Uint8Array;
   signCount: number;
   createdAt: string;
@@ -38,6 +38,8 @@ export interface StoredCredential {
 }
 
 export interface CreateCredentialInput {
+  /** Enable private-use SLH profile only in a coordinated experimental deployment. */
+  experimentalSlhDsa?: boolean;
   rpId: string;
   rpName: string;
   userId: Uint8Array;
@@ -67,6 +69,7 @@ export interface CreateCredentialResult {
 }
 
 export interface GetAssertionInput {
+  experimentalSlhDsa?: boolean;
   rpId: string;
   challenge: Uint8Array;
   origin: string;

@@ -52,7 +52,7 @@ function base64urlDecode(input: string): Uint8Array {
 // --- Registration vectors ---
 
 describe("Registration vectors", () => {
-  const vf = { vectors: [...loadVectors("registration.json").vectors, ...loadVectors("mldsa65_registration.json").vectors, ...loadVectors("mldsa87_registration.json").vectors] };
+  const vf = { vectors: [...loadVectors("registration.json").vectors, ...loadVectors("mldsa65_registration.json").vectors, ...loadVectors("mldsa87_registration.json").vectors, ...loadVectors("es384_registration.json").vectors, ...loadVectors("rsa3072_registration.json").vectors, ...loadVectors("rsa2048_registration.json").vectors, ...loadVectors("slhdsa128s_registration.json").vectors] };
 
   for (const vec of vf.vectors) {
     it(vec.name, () => {
@@ -62,6 +62,7 @@ describe("Registration vectors", () => {
 
       if (expected.success) {
         const result = verifyRegistration({
+          experimentalSlhDsa: input.experimentalSlhDsa === true,
           rpId: input.rpId,
           expectedChallenge: input.expectedChallenge,
           expectedOrigin: input.expectedOrigin,
@@ -88,7 +89,8 @@ describe("Registration vectors", () => {
       } else {
         try {
           verifyRegistration({
-            rpId: input.rpId,
+            experimentalSlhDsa: input.experimentalSlhDsa === true,
+          rpId: input.rpId,
             expectedChallenge: input.expectedChallenge,
             expectedOrigin: input.expectedOrigin,
             clientDataJSON: response.clientDataJSON,
@@ -126,6 +128,7 @@ function runAuthenticationVectors(filename: string) {
       if (expected.success) {
         const result = verifyAuthentication({
           legacyCredentialFormat,
+          experimentalSlhDsa: input.experimentalSlhDsa === true,
           rpId: input.rpId,
           expectedChallenge: input.expectedChallenge,
           expectedOrigin: input.expectedOrigin,
@@ -143,7 +146,8 @@ function runAuthenticationVectors(filename: string) {
         try {
           verifyAuthentication({
             legacyCredentialFormat,
-            rpId: input.rpId,
+            experimentalSlhDsa: input.experimentalSlhDsa === true,
+          rpId: input.rpId,
             expectedChallenge: input.expectedChallenge,
             expectedOrigin: input.expectedOrigin,
             storedPublicKeyCose: storedPubKey,
@@ -184,3 +188,7 @@ describe("Standard ML-DSA-65 authentication vectors (independent Noble fixtures)
 describe("Standard ML-DSA-87 authentication vectors (independent Noble fixtures)", () => {
   runAuthenticationVectors("mldsa87_authentication.json");
 });
+
+for (const file of ["es384_authentication.json", "rsa3072_authentication.json", "rsa2048_authentication.json", "slhdsa128s_authentication.json"]) {
+  describe(`Additional algorithm fixtures: ${file}`, () => runAuthenticationVectors(file));
+}

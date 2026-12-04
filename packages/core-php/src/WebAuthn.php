@@ -13,6 +13,7 @@ class WebAuthn
         string $clientDataJSON,
         string $attestationObject,
         bool $requireUserVerification = false,
+        bool $experimentalSlhDsa = false,
     ): RegistrationResult {
         $clientDataJSONRaw = ClientData::verify(
             $clientDataJSON,
@@ -28,10 +29,10 @@ class WebAuthn
         AuthData::verifyRpIdHash($pad->rpIdHash, $rpId);
         AuthData::checkFlags($pad->flags, $requireUserVerification);
 
-        Cose::validateRegistrationKey($pad->credentialKey);
+        Cose::validateRegistrationKey($pad->credentialKey, $experimentalSlhDsa);
 
         if ($att['fmt'] === 'packed') {
-            Packed::verify($att['attStmt'], $att['authData'], $clientDataJSONRaw, $pad->credentialKey);
+            Packed::verify($att['attStmt'], $att['authData'], $clientDataJSONRaw, $pad->credentialKey, $experimentalSlhDsa);
         }
 
         return new RegistrationResult(
@@ -58,6 +59,7 @@ class WebAuthn
         string $signature,
         bool $requireUserVerification = false,
         ?string $legacyCredentialFormat = null,
+        bool $experimentalSlhDsa = false,
     ): AuthenticationResult {
         $clientDataJSONRaw = ClientData::verify(
             $clientDataJSON,
@@ -75,7 +77,7 @@ class WebAuthn
 
         $sigBytes = Base64Url::decode($signature);
 
-        Signature::verify($storedPublicKeyCose, $authDataRaw, $clientDataJSONRaw, $sigBytes, $legacyCredentialFormat);
+        Signature::verify($storedPublicKeyCose, $authDataRaw, $clientDataJSONRaw, $sigBytes, $legacyCredentialFormat, $experimentalSlhDsa);
 
         if ($storedSignCount > 0 && $pad->signCount <= $storedSignCount) {
             throw new WebAuthnException('sign_count_rollback');

@@ -55,6 +55,8 @@ impl std::error::Error for WebAuthnError {}
 
 /// Input for registration verification.
 pub struct RegistrationInput {
+    /// Trusted opt-in to private-use -65537 SLH-DSA-SHA2-128s, not an IANA assignment.
+    pub experimental_slh_dsa: bool,
     pub attestation_object: String,
     pub client_data_json: String,
     pub expected_challenge: String,
@@ -77,6 +79,8 @@ pub struct RegistrationResult {
 
 /// Input for authentication verification.
 pub struct AuthenticationInput {
+    /// Must come from trusted server configuration, not a ceremony request.
+    pub experimental_slh_dsa: bool,
     pub authenticator_data: String,
     pub client_data_json: String,
     pub signature: String,

@@ -35,6 +35,7 @@ fn registration_with_signed_extensions_keeps_exact_cose_key() {
     ciborium::into_writer(&att, &mut encoded).unwrap();
     let input = &vector["input"];
     let result = verify_registration(RegistrationInput {
+        experimental_slh_dsa: false,
         attestation_object: base64url::encode(&encoded),
         client_data_json: input["credential"]["response"]["clientDataJSON"]
             .as_str()

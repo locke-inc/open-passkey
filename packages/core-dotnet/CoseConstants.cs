@@ -4,6 +4,11 @@ public static class CoseConstants
 {
     // Algorithm identifiers
     public const int AlgES256 = -7;
+    public const int AlgES384 = -35;
+    public const int AlgRS256 = -257;
+    // Private-use, not assigned by IANA.
+    public const int AlgExperimentalSlhDsaSha2128s = -65537;
+    public const int SlhDsaPubKeySize = 32;
     public const int AlgMLDSA65 = -49;
     public const int AlgMLDSA87 = -50;
     public const int AlgCompositeMLDSA65ES256 = -52;

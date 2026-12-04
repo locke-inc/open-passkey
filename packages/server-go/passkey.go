@@ -62,6 +62,8 @@ type Config struct {
 	// registration options (preventing same-authenticator duplicates) but the
 	// ceremony is allowed to proceed — suitable for add-device flows.
 	AllowMultipleCredentials bool
+	// ExperimentalSLHDSA enables the private-use SHA2-128s profile (-65537).
+	ExperimentalSLHDSA bool
 
 	// PRFSalt is an optional static 32-byte salt used for the WebAuthn PRF extension.
 	// When set, this salt is used for ALL credentials instead of generating random
@@ -130,6 +132,20 @@ func New(config Config) (*Passkey, error) {
 		}
 	}
 	return &Passkey{config: config}, nil
+}
+
+// registrationParameters never advertises unassigned draft identifiers.
+func (p *Passkey) registrationParameters() []map[string]any {
+	algorithms := []int{-50}
+	if p.config.ExperimentalSLHDSA {
+		algorithms = append(algorithms, -65537)
+	}
+	algorithms = append(algorithms, -35, -257, -7)
+	params := make([]map[string]any, 0, len(algorithms))
+	for _, alg := range algorithms {
+		params = append(params, map[string]any{"type": "public-key", "alg": alg})
+	}
+	return params
 }
 
 // generateChallenge creates a cryptographically random challenge, base64url-encoded.
@@ -239,11 +255,7 @@ func (p *Passkey) BeginRegistration(w http.ResponseWriter, r *http.Request) {
 			"name":        req.Username,
 			"displayName": req.Username,
 		},
-		"pubKeyCredParams": []map[string]any{
-			{"type": "public-key", "alg": -50}, // ML-DSA-87 (post-quantum)
-			{"type": "public-key", "alg": -49}, // ML-DSA-65 (post-quantum)
-			{"type": "public-key", "alg": -7},  // ES256 (classical fallback)
-		},
+		"pubKeyCredParams": p.registrationParameters(),
 		"authenticatorSelection": map[string]any{
 			"residentKey":      "preferred",
 			"userVerification": orDefault(userVerification, "preferred"),
@@ -319,6 +331,7 @@ func (p *Passkey) FinishRegistration(w http.ResponseWriter, r *http.Request) {
 		ExpectedChallenge:       stored.Challenge,
 		ExpectedOrigin:          p.config.Origin,
 		AdditionalOrigins:       p.config.AdditionalOrigins,
+		ExperimentalSLHDSA:      p.config.ExperimentalSLHDSA,
 		ClientDataJSON:          req.Credential.Response.ClientDataJSON,
 		AttestationObject:       req.Credential.Response.AttestationObject,
 		RequireUserVerification: stored.UserVerification == "required",
@@ -557,6 +570,7 @@ func (p *Passkey) FinishAuthentication(w http.ResponseWriter, r *http.Request) {
 		ExpectedChallenge:       challenge,
 		ExpectedOrigin:          p.config.Origin,
 		AdditionalOrigins:       p.config.AdditionalOrigins,
+		ExperimentalSLHDSA:      p.config.ExperimentalSLHDSA,
 		StoredPublicKeyCOSE:     stored.PublicKeyCOSE,
 		LegacyCredentialFormat:  stored.LegacyCredentialFormat,
 		StoredSignCount:         stored.SignCount,

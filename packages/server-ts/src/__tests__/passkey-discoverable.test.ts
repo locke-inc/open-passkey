@@ -4,6 +4,9 @@ vi.mock("@open-passkey/core", () => ({
   verifyAuthentication: vi.fn(),
   verifyRegistration: vi.fn(),
   COSE_ALG_ES256: -7,
+  COSE_ALG_ES384: -35,
+  COSE_ALG_RS256: -257,
+  COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S: -65537,
   COSE_ALG_MLDSA65: -49,
   COSE_ALG_MLDSA87: -50,
   COSE_ALG_COMPOSITE_MLDSA65_ES256: -52,
@@ -71,12 +74,13 @@ describe("finishAuthentication — explicit challenge (discoverable flow)", () =
     expect((await credentialStore.get(new Uint8Array([1])))!.legacyCredentialFormat).toBe("open-passkey-composite-v0");
   });
 
-  it("offers standard ML-DSA-87, ML-DSA-65 and ES256 for new registration", async () => {
+  it("prefers ML-DSA-87, P-384, large RSA and ES256 for new registration", async () => {
     const { passkey } = await setup();
     const options = await passkey.beginRegistration({ userId: "new-user", username: "New User" });
     expect(options.pubKeyCredParams).toEqual([
       { type: "public-key", alg: -50 },
-      { type: "public-key", alg: -49 },
+      { type: "public-key", alg: -35 },
+      { type: "public-key", alg: -257 },
       { type: "public-key", alg: -7 },
     ]);
   });

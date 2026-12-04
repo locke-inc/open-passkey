@@ -42,7 +42,7 @@ describe("local external-passkey relying party", () => {
   it("negotiates ML-DSA-87 and verifies its complete registration/assertion without claiming UV", async () => {
     const rp = new ReferenceRelyingParty();
     const options = rp.beginRegistration({ userId: "pq87", userName: "pq87@example.test" });
-    expect(options.algorithms).toEqual([-50, -49, -7]);
+    expect(options.algorithms).toEqual([-50, -35, -257, -7]);
     const created = await createCredential({
       rpId: rp.rpId, rpName: rp.rpName, origin: rp.origin,
       userId: options.user.id, userName: options.user.name,
@@ -279,4 +279,23 @@ describe("local external-passkey relying party", () => {
       }),
     ).toThrow("signature_invalid");
   });
+});
+
+
+describe("additional algorithms against the separate reference verifier", () => {
+  it.each([-35, -257, -65537])("registers, persists and authenticates alg=%s", async algorithm => {
+    const enabled = algorithm === -65537;
+    const rp = new ReferenceRelyingParty({ experimentalSlhDsa: enabled });
+    const options = rp.beginRegistration({ userId: "additional", userName: "Additional" });
+    const created = await createCredential({ rpId: rp.rpId, rpName: rp.rpName, origin: rp.origin,
+      userId: options.user.id, userName: options.user.name, challenge: options.challenge,
+      algorithms: [algorithm], experimentalSlhDsa: enabled, ceremony: PRESENT });
+    expect(created.credential.algorithm).toBe(algorithm);
+    rp.finishRegistration(options.ceremonyId, created.credentialId, created.response);
+    const login = rp.beginAuthentication({ userId: "additional" });
+    const persisted = structuredClone(created.credential);
+    const signed = await getAssertion({ rpId: rp.rpId, origin: rp.origin, challenge: login.challenge,
+      credential: persisted, experimentalSlhDsa: enabled, ceremony: PRESENT });
+    expect(rp.finishAuthentication(login.ceremonyId, persisted.credentialId, signed.response).userId).toBe("additional");
+  }, 30000);
 });

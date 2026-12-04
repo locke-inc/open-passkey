@@ -21,8 +21,8 @@ RSpec.describe OpenPasskey::PasskeyHandler do
       expect(options[:rp][:id]).to eq("example.com")
       expect(options[:rp][:name]).to eq("Example")
       expect(options[:user][:name]).to eq("alice")
-      expect(options[:pubKeyCredParams].length).to eq(3)
-      expect(options[:pubKeyCredParams].map { |param| param[:alg] }).to eq([-50, -49, -7])
+      expect(options[:pubKeyCredParams].length).to eq(4)
+      expect(options[:pubKeyCredParams].map { |param| param[:alg] }).to eq([-50, -35, -257, -7])
     end
 
     it "raises on empty userId" do
@@ -31,6 +31,38 @@ RSpec.describe OpenPasskey::PasskeyHandler do
 
     it "raises on empty username" do
       expect { handler.begin_registration("user1", "") }.to raise_error(OpenPasskey::PasskeyError)
+    end
+  end
+
+  [false, true].each do |enabled|
+    it "uses trusted SLH policy #{enabled} for enrollment and authentication" do
+      require "json"
+      vectors = File.expand_path("../../../spec/vectors", __dir__)
+      registration = JSON.parse(File.read(File.join(vectors, "slhdsa128s_registration.json")))["vectors"][0]["input"]
+      authentication = JSON.parse(File.read(File.join(vectors, "slhdsa128s_authentication.json")))["vectors"][0]["input"]
+      config.experimental_slh_dsa = enabled
+      options = handler.begin_registration("owner", "reader")
+      expect(options[:pubKeyCredParams].map { |p| p[:alg] }).to eq(enabled ? [-50,-65537,-35,-257,-7] : [-50,-35,-257,-7])
+      credential = registration["credential"]
+      credential["experimentalSlhDsa"] = true
+      credential["response"]["experimentalSlhDsa"] = true
+      config.challenge_store.store("owner", JSON.generate({challenge: registration["expectedChallenge"], prfSalt: "AA"}), 300)
+      if enabled
+        expect(handler.finish_registration("owner", credential)[:registered]).to be(true)
+      else
+        expect { handler.finish_registration("owner", credential) }.to raise_error(OpenPasskey::PasskeyError)
+      end
+      config.credential_store.store(OpenPasskey::StoredCredential.new(
+        credential_id: OpenPasskey::Base64Url.decode(authentication["credential"]["id"]),
+        public_key_cose: OpenPasskey::Base64Url.decode(authentication["storedPublicKeyCose"]), sign_count: 0, user_id: "owner"))
+      config.challenge_store.store("owner", authentication["expectedChallenge"], 300)
+      credential = authentication["credential"]
+      credential["experimentalSlhDsa"] = true
+      if enabled
+        expect(handler.finish_authentication("owner", credential)[:authenticated]).to be(true)
+      else
+        expect { handler.finish_authentication("owner", credential) }.to raise_error(OpenPasskey::PasskeyError)
+      end
     end
   end
 

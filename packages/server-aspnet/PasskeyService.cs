@@ -58,12 +58,9 @@ public class PasskeyService
             ["challenge"] = challenge,
             ["rp"] = new { id = _config.RpId, name = _config.RpDisplayName },
             ["user"] = new { id = Base64UrlEncode(System.Text.Encoding.UTF8.GetBytes(userId)), name = username, displayName = username },
-            ["pubKeyCredParams"] = new object[]
-            {
-                new { type = "public-key", alg = -50 },
-                new { type = "public-key", alg = -49 },
-                new { type = "public-key", alg = -7 },
-            },
+            ["pubKeyCredParams"] = (_config.ExperimentalSlhDsa
+                ? new[] { -50, -65537, -35, -257, -7 } : new[] { -50, -35, -257, -7 })
+                .Select(alg => new { type = "public-key", alg }).ToArray(),
             ["authenticatorSelection"] = new { residentKey = "preferred", userVerification = "preferred" },
             ["timeout"] = _config.ChallengeTimeoutSeconds * 1000,
             ["attestation"] = "none",
@@ -97,6 +94,7 @@ public class PasskeyService
             ExpectedChallenge = storedChallenge,
             ExpectedOrigin = _config.Origin,
             AdditionalOrigins = _config.AdditionalOrigins,
+            ExperimentalSlhDsa = _config.ExperimentalSlhDsa,
             ClientDataJSON = response.GetProperty("clientDataJSON").GetString()!,
             AttestationObject = response.GetProperty("attestationObject").GetString()!,
         });
@@ -185,6 +183,7 @@ public class PasskeyService
             ExpectedChallenge = challenge,
             ExpectedOrigin = _config.Origin,
             AdditionalOrigins = _config.AdditionalOrigins,
+            ExperimentalSlhDsa = _config.ExperimentalSlhDsa,
             StoredPublicKeyCose = stored.PublicKeyCose,
             StoredSignCount = stored.SignCount,
             LegacyCredentialFormat = stored.LegacyCredentialFormat,

@@ -50,12 +50,20 @@ fn test_registration_vectors() {
     .unwrap();
     file.vectors.extend(extra.vectors);
 
+    for name in ["es384", "slhdsa128s", "rsa3072", "rsa2048"] {
+        let extra: VectorFile = serde_json::from_str(
+            &fs::read_to_string(format!("../../spec/vectors/{}_registration.json", name)).unwrap(),
+        )
+        .unwrap();
+        file.vectors.extend(extra.vectors);
+    }
     for v in &file.vectors {
         let input = &v.input;
         let credential = &input["credential"];
         let response = &credential["response"];
 
         let reg_input = RegistrationInput {
+            experimental_slh_dsa: input["experimentalSlhDsa"].as_bool().unwrap_or(false),
             attestation_object: response["attestationObject"].as_str().unwrap().to_string(),
             client_data_json: response["clientDataJSON"].as_str().unwrap().to_string(),
             expected_challenge: input["expectedChallenge"].as_str().unwrap().to_string(),
@@ -182,6 +190,7 @@ fn run_authentication_vector(v: &Vector, legacy_format: Option<&str>) {
     let response = &credential["response"];
 
     let auth_input = AuthenticationInput {
+        experimental_slh_dsa: input["experimentalSlhDsa"].as_bool().unwrap_or(false),
         authenticator_data: response["authenticatorData"].as_str().unwrap().to_string(),
         client_data_json: response["clientDataJSON"].as_str().unwrap().to_string(),
         signature: response["signature"].as_str().unwrap().to_string(),
@@ -219,6 +228,20 @@ fn run_authentication_vector(v: &Vector, legacy_format: Option<&str>) {
                 v.name,
                 err.code()
             );
+        }
+    }
+}
+
+#[test]
+fn test_additional_algorithm_authentication_vectors() {
+    for name in ["es384", "slhdsa128s", "rsa3072", "rsa2048"] {
+        let file: VectorFile = serde_json::from_str(
+            &fs::read_to_string(format!("../../spec/vectors/{}_authentication.json", name))
+                .unwrap(),
+        )
+        .unwrap();
+        for vector in &file.vectors {
+            run_authentication_vector(vector, None);
         }
     }
 }

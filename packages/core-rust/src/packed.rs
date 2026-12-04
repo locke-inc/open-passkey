@@ -13,13 +13,14 @@ pub fn verify_packed_attestation(
     auth_data_bytes: &[u8],
     client_data_json_raw: &[u8],
     cred_public_key_cose: &[u8],
+    experimental_slh_dsa: bool,
 ) -> Result<(), WebAuthnError> {
     let alg = get_cbor_int(att_stmt, "alg");
     let sig = get_cbor_bytes(att_stmt, "sig");
     let x5c = get_cbor_array(att_stmt, "x5c");
 
     // Must have alg and sig
-    let _alg_val = alg.ok_or(WebAuthnError::InvalidAttestationStatement)?;
+    let alg_val = alg.ok_or(WebAuthnError::InvalidAttestationStatement)?;
     let sig_bytes = sig.ok_or(WebAuthnError::InvalidAttestationStatement)?;
 
     // Verification data = authData || SHA256(clientDataJSON)
@@ -40,47 +41,31 @@ pub fn verify_packed_attestation(
         verify_with_x509_cert(cert_bytes, &verification_data, &sig_bytes)
     } else {
         // Self attestation: verify with credential public key
-        verify_self_attestation(cred_public_key_cose, &verification_data, &sig_bytes)
+        let key: Value = ciborium::from_reader(cred_public_key_cose)
+            .map_err(|_| WebAuthnError::UnsupportedCoseAlgorithm)?;
+        let map = match key {
+            Value::Map(map) => map,
+            _ => return Err(WebAuthnError::UnsupportedCoseAlgorithm),
+        };
+        let credential_alg = map
+            .iter()
+            .find(|(k, _)| matches!(k, Value::Integer(i) if i128::from(*i) == 3))
+            .and_then(|(_, v)| match v {
+                Value::Integer(i) => Some(i128::from(*i)),
+                _ => None,
+            });
+        if credential_alg != Some(alg_val) {
+            return Err(WebAuthnError::UnsupportedCoseAlgorithm);
+        }
+        crate::webauthn::verify_signature(
+            cred_public_key_cose,
+            auth_data_bytes,
+            client_data_json_raw,
+            &sig_bytes,
+            None,
+            experimental_slh_dsa,
+        )
     }
-}
-
-/// Verify self-attestation using the credential's COSE public key.
-fn verify_self_attestation(
-    cose_key_bytes: &[u8],
-    verification_data: &[u8],
-    signature_der: &[u8],
-) -> Result<(), WebAuthnError> {
-    // Parse COSE key to extract x, y for ES256
-    let cose_key: Value = ciborium::from_reader(cose_key_bytes)
-        .map_err(|_| WebAuthnError::InvalidInput("invalid COSE key CBOR".into()))?;
-
-    let map = match &cose_key {
-        Value::Map(m) => m,
-        _ => return Err(WebAuthnError::InvalidInput("COSE key not a map".into())),
-    };
-
-    let x = get_cose_bytes(map, -2)
-        .ok_or_else(|| WebAuthnError::InvalidInput("missing x in COSE key".into()))?;
-    let y = get_cose_bytes(map, -3)
-        .ok_or_else(|| WebAuthnError::InvalidInput("missing y in COSE key".into()))?;
-
-    // For self-attestation, we verify directly against verification_data
-    // We need to use the raw verify (not the one that computes authData||hash internally)
-    let point = p256::Sec1Point::from_affine_coordinates(
-        p256::FieldBytes::from_slice(&x),
-        p256::FieldBytes::from_slice(&y),
-        false,
-    );
-    let verifying_key = p256::ecdsa::VerifyingKey::from_sec1_point(&point)
-        .map_err(|_| WebAuthnError::SignatureInvalid)?;
-
-    let sig = p256::ecdsa::Signature::from_der(signature_der)
-        .map_err(|_| WebAuthnError::SignatureInvalid)?;
-
-    use p256::ecdsa::signature::Verifier;
-    verifying_key
-        .verify(verification_data, &sig)
-        .map_err(|_| WebAuthnError::SignatureInvalid)
 }
 
 /// Verify full attestation using x5c[0] certificate.
@@ -92,8 +77,8 @@ fn verify_with_x509_cert(
     use der::Decode;
     use x509_cert::Certificate;
 
-    let cert = Certificate::from_der(cert_der)
-        .map_err(|_| WebAuthnError::InvalidAttestationStatement)?;
+    let cert =
+        Certificate::from_der(cert_der).map_err(|_| WebAuthnError::InvalidAttestationStatement)?;
 
     // Extract the public key from the certificate
     let spki = &cert.tbs_certificate.subject_public_key_info;
@@ -150,16 +135,6 @@ fn get_cbor_array(map: &[(Value, Value)], key: &str) -> Option<Vec<Value>> {
         .find(|(k, _)| matches!(k, Value::Text(s) if s == key))
         .and_then(|(_, v)| match v {
             Value::Array(a) => Some(a.clone()),
-            _ => None,
-        })
-}
-
-/// Helper to get bytes from a COSE key map with integer key.
-fn get_cose_bytes(map: &[(Value, Value)], key: i128) -> Option<Vec<u8>> {
-    map.iter()
-        .find(|(k, _)| matches!(k, Value::Integer(i) if i128::from(*i) == key))
-        .and_then(|(_, v)| match v {
-            Value::Bytes(b) => Some(b.clone()),
             _ => None,
         })
 }

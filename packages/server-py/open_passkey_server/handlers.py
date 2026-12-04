@@ -45,9 +45,8 @@ class PasskeyHandler:
                 "displayName": username,
             },
             "pubKeyCredParams": [
-                {"type": "public-key", "alg": -50},
-                {"type": "public-key", "alg": -49},
-                {"type": "public-key", "alg": -7},
+                {"type": "public-key", "alg": alg}
+                for alg in ([-50, -65537, -35, -257, -7] if self.config.experimental_slh_dsa else [-50, -35, -257, -7])
             ],
             "authenticatorSelection": {
                 "residentKey": "preferred",
@@ -79,6 +78,7 @@ class PasskeyHandler:
                 client_data_json=credential["response"]["clientDataJSON"],
                 attestation_object=credential["response"]["attestationObject"],
                 additional_origins=self.config.additional_origins,
+                experimental_slh_dsa=self.config.experimental_slh_dsa,
             )
         except Exception as e:
             logger.warning("registration verification failed: %s", e)
@@ -169,6 +169,7 @@ class PasskeyHandler:
                 authenticator_data=credential["response"]["authenticatorData"],
                 signature=credential["response"]["signature"],
                 additional_origins=self.config.additional_origins,
+                experimental_slh_dsa=self.config.experimental_slh_dsa,
             )
         except PasskeyError:
             raise

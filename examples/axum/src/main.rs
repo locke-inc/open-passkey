@@ -1,4 +1,6 @@
-use open_passkey_axum::{passkey_router, MemoryChallengeStore, MemoryCredentialStore, PasskeyConfig};
+use open_passkey_axum::{
+    passkey_router, MemoryChallengeStore, MemoryCredentialStore, PasskeyConfig,
+};
 use std::sync::Arc;
 use tower_http::services::ServeDir;
 
@@ -12,6 +14,7 @@ async fn main() {
         challenge_length: 32,
         challenge_timeout_seconds: 300,
         allow_multiple_credentials: false,
+        experimental_slh_dsa: false,
         session: Some(open_passkey_axum::SessionConfig {
             secret: "axum-example-secret-must-be-32-charss!".into(),
             secure: false,

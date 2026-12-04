@@ -19,7 +19,11 @@ public class VectorTests
     {
         var vecs = LoadVectorFile("registration.json").GetProperty("vectors").EnumerateArray()
             .Concat(LoadVectorFile("mldsa65_registration.json").GetProperty("vectors").EnumerateArray())
-            .Concat(LoadVectorFile("mldsa87_registration.json").GetProperty("vectors").EnumerateArray());
+            .Concat(LoadVectorFile("mldsa87_registration.json").GetProperty("vectors").EnumerateArray())
+            .Concat(LoadVectorFile("es384_registration.json").GetProperty("vectors").EnumerateArray())
+            .Concat(LoadVectorFile("rsa3072_registration.json").GetProperty("vectors").EnumerateArray())
+            .Concat(LoadVectorFile("rsa2048_registration.json").GetProperty("vectors").EnumerateArray())
+            .Concat(LoadVectorFile("slhdsa128s_registration.json").GetProperty("vectors").EnumerateArray());
         foreach (var vec in vecs)
         {
             yield return new object[]
@@ -35,7 +39,11 @@ public class VectorTests
     {
         var vecs = LoadVectorFile("authentication.json").GetProperty("vectors").EnumerateArray()
             .Concat(LoadVectorFile("mldsa65_authentication.json").GetProperty("vectors").EnumerateArray())
-            .Concat(LoadVectorFile("mldsa87_authentication.json").GetProperty("vectors").EnumerateArray());
+            .Concat(LoadVectorFile("mldsa87_authentication.json").GetProperty("vectors").EnumerateArray())
+            .Concat(LoadVectorFile("es384_authentication.json").GetProperty("vectors").EnumerateArray())
+            .Concat(LoadVectorFile("rsa3072_authentication.json").GetProperty("vectors").EnumerateArray())
+            .Concat(LoadVectorFile("rsa2048_authentication.json").GetProperty("vectors").EnumerateArray())
+            .Concat(LoadVectorFile("slhdsa128s_authentication.json").GetProperty("vectors").EnumerateArray());
         foreach (var vec in vecs)
         {
             yield return new object[]
@@ -75,6 +83,7 @@ public class VectorTests
             var result = WebAuthn.VerifyRegistration(new RegistrationInput
             {
                 RpId = input.GetProperty("rpId").GetString()!,
+                ExperimentalSlhDsa = input.TryGetProperty("experimentalSlhDsa", out var experimental) && experimental.GetBoolean(),
                 ExpectedChallenge = input.GetProperty("expectedChallenge").GetString()!,
                 ExpectedOrigin = input.GetProperty("expectedOrigin").GetString()!,
                 ClientDataJSON = response.GetProperty("clientDataJSON").GetString()!,
@@ -105,6 +114,7 @@ public class VectorTests
                 WebAuthn.VerifyRegistration(new RegistrationInput
                 {
                     RpId = input.GetProperty("rpId").GetString()!,
+                ExperimentalSlhDsa = input.TryGetProperty("experimentalSlhDsa", out var experimental) && experimental.GetBoolean(),
                     ExpectedChallenge = input.GetProperty("expectedChallenge").GetString()!,
                     ExpectedOrigin = input.GetProperty("expectedOrigin").GetString()!,
                     ClientDataJSON = response.GetProperty("clientDataJSON").GetString()!,
@@ -148,6 +158,7 @@ public class VectorTests
             var result = WebAuthn.VerifyAuthentication(new AuthenticationInput
             {
                 RpId = input.GetProperty("rpId").GetString()!,
+                ExperimentalSlhDsa = input.TryGetProperty("experimentalSlhDsa", out var experimental) && experimental.GetBoolean(),
                 ExpectedChallenge = input.GetProperty("expectedChallenge").GetString()!,
                 ExpectedOrigin = input.GetProperty("expectedOrigin").GetString()!,
                 StoredPublicKeyCose = storedPubKey,
@@ -170,6 +181,7 @@ public class VectorTests
                 WebAuthn.VerifyAuthentication(new AuthenticationInput
                 {
                     RpId = input.GetProperty("rpId").GetString()!,
+                ExperimentalSlhDsa = input.TryGetProperty("experimentalSlhDsa", out var experimental) && experimental.GetBoolean(),
                     ExpectedChallenge = input.GetProperty("expectedChallenge").GetString()!,
                     ExpectedOrigin = input.GetProperty("expectedOrigin").GetString()!,
                     StoredPublicKeyCose = storedPubKey,

@@ -76,3 +76,19 @@ test('CLI classifies Gateway JSON through a symlinked entrypoint', t => {
   assert.equal(report.credentials[0].rpId, row.rpId);
   assert.equal(report.credentials[0].legacyCredentialFormat, null);
 });
+
+
+test('classifies complete new keys without calling private SLH standard or RSA post-quantum', () => {
+  for (const [family, classification] of [
+    ['es384', 'classical-es384'], ['rsa3072', 'classical-rs256'], ['rsa2048', 'classical-rs256'],
+    ['slhdsa128s', 'experimental-private-slh-dsa-sha2-128s-encoding'],
+  ]) {
+    const input = JSON.parse(readFileSync(new URL(`../spec/vectors/${family}_authentication.json`, import.meta.url))).vectors[0].input;
+    const result = inventoryCredential({ publicKeyCose: input.storedPublicKeyCose });
+    assert.equal(result.classification, classification);
+    assert.equal(result.assurance, 'encoding-only');
+    assert.equal(result.verifierPolicy, 'unknown');
+    if (family.startsWith('rsa')) assert.equal(result.rsaModulusBits, Number(family.slice(3)));
+    if (family === 'slhdsa128s') assert.match(result.action, /private-use experimental/);
+  }
+});

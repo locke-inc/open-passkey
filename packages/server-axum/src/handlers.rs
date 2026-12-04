@@ -76,11 +76,8 @@ pub async fn begin_registration(
             "name": req.username,
             "displayName": req.username,
         },
-        "pubKeyCredParams": [
-            { "type": "public-key", "alg": -50 },
-            { "type": "public-key", "alg": -49 },
-            { "type": "public-key", "alg": -7 },
-        ],
+        "pubKeyCredParams": (if state.config.experimental_slh_dsa { vec![-50, -65537, -35, -257, -7] } else { vec![-50, -35, -257, -7] })
+            .into_iter().map(|alg| json!({"type": "public-key", "alg": alg})).collect::<Vec<_>>(),
         "authenticatorSelection": {
             "residentKey": "preferred",
             "userVerification": "preferred",
@@ -126,6 +123,7 @@ pub async fn finish_registration(
         expected_challenge: stored_challenge.to_string(),
         expected_origin: state.config.origin.clone(),
         additional_origins: state.config.additional_origins.clone(),
+        experimental_slh_dsa: state.config.experimental_slh_dsa,
         client_data_json: req.credential.response.client_data_json.clone(),
         attestation_object: req.credential.response.attestation_object.clone(),
         require_user_verification: false,
@@ -263,6 +261,7 @@ pub async fn finish_authentication(
         expected_challenge: challenge,
         expected_origin: state.config.origin.clone(),
         additional_origins: state.config.additional_origins.clone(),
+        experimental_slh_dsa: state.config.experimental_slh_dsa,
         stored_public_key_cose: b64url_encode(&stored.public_key_cose),
         stored_sign_count: stored.sign_count,
         legacy_credential_format: stored.legacy_credential_format.clone(),
@@ -359,6 +358,7 @@ mod tests {
             challenge_length: 32,
             challenge_timeout_seconds: 300,
             allow_multiple_credentials: allow_multiple,
+            experimental_slh_dsa: false,
             session: None,
         }
     }
