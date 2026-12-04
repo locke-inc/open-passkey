@@ -14,6 +14,7 @@ public final class CoseConstants {
     // Algorithms
     public static final int ALG_ES256 = -7;
     public static final int ALG_MLDSA65 = -49;
+    public static final int ALG_MLDSA87 = -50;
     public static final int ALG_COMPOSITE_MLDSA65_ES256 = -52;
 
     // COSE key map labels

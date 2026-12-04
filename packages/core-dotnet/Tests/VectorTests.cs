@@ -18,7 +18,8 @@ public class VectorTests
     public static IEnumerable<object[]> RegistrationVectors()
     {
         var vecs = LoadVectorFile("registration.json").GetProperty("vectors").EnumerateArray()
-            .Concat(LoadVectorFile("mldsa65_registration.json").GetProperty("vectors").EnumerateArray());
+            .Concat(LoadVectorFile("mldsa65_registration.json").GetProperty("vectors").EnumerateArray())
+            .Concat(LoadVectorFile("mldsa87_registration.json").GetProperty("vectors").EnumerateArray());
         foreach (var vec in vecs)
         {
             yield return new object[]
@@ -33,7 +34,8 @@ public class VectorTests
     public static IEnumerable<object[]> AuthenticationVectors()
     {
         var vecs = LoadVectorFile("authentication.json").GetProperty("vectors").EnumerateArray()
-            .Concat(LoadVectorFile("mldsa65_authentication.json").GetProperty("vectors").EnumerateArray());
+            .Concat(LoadVectorFile("mldsa65_authentication.json").GetProperty("vectors").EnumerateArray())
+            .Concat(LoadVectorFile("mldsa87_authentication.json").GetProperty("vectors").EnumerateArray());
         foreach (var vec in vecs)
         {
             yield return new object[]
@@ -132,6 +134,7 @@ public class VectorTests
 
     private static void RunAuthenticationTest(JsonElement input, JsonElement expected, string? legacyFormat = null)
     {
+        if (input.TryGetProperty("legacyCredentialFormat", out var format)) legacyFormat = format.GetString();
         var credential = input.GetProperty("credential");
         var response = credential.GetProperty("response");
 

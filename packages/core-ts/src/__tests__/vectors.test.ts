@@ -52,7 +52,7 @@ function base64urlDecode(input: string): Uint8Array {
 // --- Registration vectors ---
 
 describe("Registration vectors", () => {
-  const vf = { vectors: [...loadVectors("registration.json").vectors, ...loadVectors("mldsa65_registration.json").vectors] };
+  const vf = { vectors: [...loadVectors("registration.json").vectors, ...loadVectors("mldsa65_registration.json").vectors, ...loadVectors("mldsa87_registration.json").vectors] };
 
   for (const vec of vf.vectors) {
     it(vec.name, () => {
@@ -179,4 +179,8 @@ describe("Hybrid authentication vectors", () => {
 
 describe("Standard ML-DSA-65 authentication vectors (independent Noble fixtures)", () => {
   runAuthenticationVectors("mldsa65_authentication.json");
+});
+
+describe("Standard ML-DSA-87 authentication vectors (independent Noble fixtures)", () => {
+  runAuthenticationVectors("mldsa87_authentication.json");
 });

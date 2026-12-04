@@ -1,5 +1,6 @@
 import * as cborg from "cborg";
-import { encodeES256PublicKey, ALG_ES256 } from "./cose.js";
+import { ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
+import { encodeES256PublicKey, encodeMLDSAPublicKey, ALG_ES256, ALG_MLDSA65, ALG_MLDSA87 } from "./cose.js";
 import { sha256, base64urlEncode, randomBytes, concatBytes, uint32BE, uint16BE } from "./util.js";
 import type { CreateCredentialInput, CreateCredentialResult, StoredCredential } from "./types.js";
 import {
@@ -18,32 +19,28 @@ export async function createCredential(input: CreateCredentialInput): Promise<Cr
   requireRequestedUserVerification(input.userVerification, ceremony);
   const extensions = negotiateCreateExtensions(input.extensions);
 
-  // Only ES256 (-7) is supported
-  if (!input.algorithms.includes(ALG_ES256)) {
-    throw new Error("No supported algorithm found. Only ES256 (-7) is supported.");
+  // Honor the RP's preference order; never substitute an unrequested algorithm.
+  const algorithm = input.algorithms.find((alg) => alg === ALG_ES256 || alg === ALG_MLDSA65 || alg === ALG_MLDSA87) as -7 | -49 | -50 | undefined;
+  if (algorithm === undefined) throw new Error("No supported algorithm found. Supported: ML-DSA-87 (-50), ML-DSA-65 (-49), ES256 (-7).");
+  let privateKeyPkcs8 = new Uint8Array(0);
+  let publicKeySpki = new Uint8Array(0);
+  let privateKeySeed: Uint8Array | undefined;
+  let publicKeyCose: Uint8Array;
+  if (algorithm === ALG_ES256) {
+    const keyPair = await globalThis.crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"],
+    );
+    privateKeyPkcs8 = new Uint8Array(await globalThis.crypto.subtle.exportKey("pkcs8", keyPair.privateKey));
+    publicKeySpki = new Uint8Array(await globalThis.crypto.subtle.exportKey("spki", keyPair.publicKey));
+    const jwk = await globalThis.crypto.subtle.exportKey("jwk", keyPair.publicKey);
+    publicKeyCose = encodeES256PublicKey(base64urlDecodeRaw(jwk.x!), base64urlDecodeRaw(jwk.y!));
+  } else {
+    privateKeySeed = randomBytes(32);
+    const implementation = algorithm === ALG_MLDSA87 ? ml_dsa87 : ml_dsa65;
+    const { publicKey, secretKey } = implementation.keygen(privateKeySeed);
+    try { publicKeyCose = encodeMLDSAPublicKey(algorithm, publicKey); }
+    finally { secretKey.fill(0); }
   }
-
-  const keyPair = await globalThis.crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign"],
-  );
-
-  // Export keys in formats we need
-  const privateKeyPkcs8 = new Uint8Array(
-    await globalThis.crypto.subtle.exportKey("pkcs8", keyPair.privateKey),
-  );
-  const publicKeySpki = new Uint8Array(
-    await globalThis.crypto.subtle.exportKey("spki", keyPair.publicKey),
-  );
-  const jwk = await globalThis.crypto.subtle.exportKey("jwk", keyPair.publicKey);
-
-  // Extract raw x, y coordinates from JWK
-  const x = base64urlDecodeRaw(jwk.x!);
-  const y = base64urlDecodeRaw(jwk.y!);
-
-  // COSE-encoded public key
-  const publicKeyCose = encodeES256PublicKey(x, y);
 
   // Generate random credential ID (32 bytes)
   const credentialId = randomBytes(32);
@@ -77,6 +74,8 @@ export async function createCredential(input: CreateCredentialInput): Promise<Cr
 
   const now = new Date().toISOString();
   const credential: StoredCredential = {
+    algorithm,
+    ...(privateKeySeed ? { privateKeySeed } : {}),
     credentialId,
     rpId: input.rpId,
     rpName: input.rpName,
@@ -96,6 +95,7 @@ export async function createCredential(input: CreateCredentialInput): Promise<Cr
     credential,
     response: {
       attestationObject: base64urlEncode(attestationObject),
+      authenticatorData: base64urlEncode(authData),
       clientDataJSON: base64urlEncode(clientDataJSONBytes),
     },
     credentialId: base64urlEncode(credentialId),

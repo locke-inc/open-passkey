@@ -8,6 +8,7 @@ RSpec.describe "Registration vectors" do
   data = JSON.parse(File.read(vectors_path))
 
   data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/mldsa65_registration.json", __dir__)))["vectors"]
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/mldsa87_registration.json", __dir__)))["vectors"]
 
   data["vectors"].each do |vector|
     it vector["name"] do

@@ -52,6 +52,7 @@ public class VectorTest {
     Collection<DynamicTest> registrationVectors() throws IOException {
         JsonNode root = loadVectors("registration.json");
         ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("mldsa65_registration.json").get("vectors"));
+        ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("mldsa87_registration.json").get("vectors"));
         JsonNode vectors = root.get("vectors");
         List<DynamicTest> tests = new ArrayList<>();
 
@@ -106,6 +107,7 @@ public class VectorTest {
         List<DynamicTest> tests = new ArrayList<>();
         tests.addAll(buildAuthenticationTests("authentication.json", "authentication"));
         tests.addAll(buildAuthenticationTests("mldsa65_authentication.json", "mldsa65"));
+        tests.addAll(buildAuthenticationTests("mldsa87_authentication.json", "mldsa87"));
         return tests;
     }
 
@@ -140,7 +142,7 @@ public class VectorTest {
                             response.get("clientDataJSON").asText(),
                             response.get("authenticatorData").asText(),
                             response.get("signature").asText()
-                    ).withLegacyCredentialFormat("hybrid".equals(prefix) ? "open-passkey-composite-v0" : null));
+                    ).withLegacyCredentialFormat(input.has("legacyCredentialFormat") ? input.get("legacyCredentialFormat").asText() : ("hybrid".equals(prefix) ? "open-passkey-composite-v0" : null)));
 
                     assertTrue(expected.get("success").asBoolean(),
                             "Expected failure but verification succeeded");

@@ -96,6 +96,10 @@ func TestRegistrationVectors(t *testing.T) {
 	testRegistrationVectorFile(t, "registration.json")
 }
 
+func TestStandardMLDSA87RegistrationVectors(t *testing.T) {
+	testRegistrationVectorFile(t, "mldsa87_registration.json")
+}
+
 func TestStandardMLDSA65RegistrationVectors(t *testing.T) {
 	testRegistrationVectorFile(t, "mldsa65_registration.json")
 }
@@ -163,6 +167,10 @@ func TestAuthenticationVectors(t *testing.T) {
 
 func TestHybridAuthenticationVectors(t *testing.T) {
 	testAuthenticationVectorFile(t, "hybrid_authentication.json")
+}
+
+func TestStandardMLDSA87AuthenticationVectors(t *testing.T) {
+	testAuthenticationVectorFile(t, "mldsa87_authentication.json")
 }
 
 func TestStandardMLDSA65AuthenticationVectors(t *testing.T) {

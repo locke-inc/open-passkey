@@ -25,3 +25,12 @@ def test_registration_rejects_nonstandard_public_key(key):
         verify_registration(rp_id=inp['rpId'], expected_challenge=inp['expectedChallenge'],
             expected_origin=inp['expectedOrigin'], client_data_json=response['clientDataJSON'],
             attestation_object=base64url_encode(cbor2.dumps(att)))
+
+
+@pytest.mark.parametrize("legacy", ["open-passkey-mldsa65-v0", "open-passkey-composite-v0"])
+def test_mldsa87_has_no_legacy_exception(legacy):
+    from open_passkey.key_policy import validate_public_key
+    key = base64url_decode(load_vectors("mldsa87_authentication.json")[0]["input"]["storedPublicKeyCose"])
+    validate_public_key(key)
+    with pytest.raises(UnsupportedAlgorithmError):
+        validate_public_key(key, legacy)

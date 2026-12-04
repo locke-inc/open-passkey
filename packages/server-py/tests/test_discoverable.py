@@ -99,3 +99,10 @@ def test_userhandle_mismatch_still_rejected():
     cred["response"]["userHandle"] = b64url_encode(b"bob")
     with pytest.raises(PasskeyError, match="userHandle does not match credential owner"):
         handler.finish_authentication("", cred, "ch-abc")
+
+
+def test_registration_prefers_mldsa87_and_preserves_native_fallback_and_prf():
+    handler, _ = make_handler()
+    options = handler.begin_registration("new-reader", "reader@example.com")
+    assert [p["alg"] for p in options["pubKeyCredParams"]] == [-50, -49, -7]
+    assert options["extensions"]["prf"]["eval"]["first"]

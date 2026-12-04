@@ -44,6 +44,11 @@ fn test_registration_vectors() {
     )
     .unwrap();
     file.vectors.extend(extra.vectors);
+    let extra: VectorFile = serde_json::from_str(
+        &fs::read_to_string("../../spec/vectors/mldsa87_registration.json").unwrap(),
+    )
+    .unwrap();
+    file.vectors.extend(extra.vectors);
 
     for v in &file.vectors {
         let input = &v.input;
@@ -134,6 +139,27 @@ fn test_mldsa65_authentication_vectors() {
     let file: VectorFile = serde_json::from_str(&data).unwrap();
     for v in &file.vectors {
         run_authentication_vector(v, None);
+    }
+}
+
+#[test]
+fn test_mldsa87_authentication_vectors() {
+    let data = fs::read_to_string("../../spec/vectors/mldsa87_authentication.json").unwrap();
+    let file: VectorFile = serde_json::from_str(&data).unwrap();
+    for v in &file.vectors {
+        run_authentication_vector(v, None);
+    }
+}
+
+#[test]
+fn test_mldsa87_cannot_use_legacy_exceptions() {
+    let data = fs::read_to_string("../../spec/vectors/mldsa87_authentication.json").unwrap();
+    let mut file: VectorFile = serde_json::from_str(&data).unwrap();
+    let vector = &mut file.vectors[0];
+    vector.expected.success = false;
+    vector.expected.error = Some("unsupported_cose_algorithm".into());
+    for format in ["open-passkey-mldsa65-v0", "open-passkey-composite-v0"] {
+        run_authentication_vector(vector, Some(format));
     }
 }
 

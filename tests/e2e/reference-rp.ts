@@ -136,7 +136,7 @@ export class ReferenceRelyingParty {
         id: new TextEncoder().encode(input.userId),
         name: input.userName,
       },
-      algorithms: [-7],
+      algorithms: [-50, -49, -7],
     };
   }
 

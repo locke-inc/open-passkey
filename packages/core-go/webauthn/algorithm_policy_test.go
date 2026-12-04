@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 	"github.com/fxamacker/cbor/v2"
 )
 
@@ -163,5 +164,21 @@ func TestAuthenticationRequiresExactLegacyProvenance(t *testing.T) {
 	standard.StoredPublicKeyCOSE = append(standard.StoredPublicKeyCOSE, key[6:]...)
 	if _, err := VerifyAuthentication(standard); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Historical migration tags are exact profiles and cannot authorize new algorithms.
+func TestMLDSA87HasNoLegacyException(t *testing.T) {
+	var seed [mldsa87.SeedSize]byte
+	pk, _ := mldsa87.NewKeyFromSeed(&seed)
+	pub, _ := pk.MarshalBinary()
+	standard, _ := cborCTAP2EncMode.Marshal(map[int]any{1: 7, 3: AlgMLDSA87, -1: pub})
+	if err := validateCredentialPublicKey(standard, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range []LegacyCredentialFormat{LegacyMLDSA65V0, LegacyCompositeV0} {
+		if err := validateCredentialPublicKey(standard, format); !errors.Is(err, ErrUnsupportedAlg) {
+			t.Fatalf("legacy format %q accepted standard ML-DSA-87: %v", format, err)
+		}
 	}
 }

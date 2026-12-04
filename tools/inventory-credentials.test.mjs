@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { inventoryCredential } from './inventory-credentials.mjs';
 
 const vectors = JSON.parse(readFileSync(new URL('../spec/vectors/mldsa65_authentication.json', import.meta.url)));
+const vectors87 = JSON.parse(readFileSync(new URL('../spec/vectors/mldsa87_authentication.json', import.meta.url)));
 const hybrid = JSON.parse(readFileSync(new URL('../spec/vectors/hybrid_authentication.json', import.meta.url)));
 
 test('classify complete standard encoding, preserve original bytes, report unknown verifier policy', () => {
@@ -30,6 +31,22 @@ test('numeric legacy ID never confers PQ assurance; evidence must accompany exac
   assert.equal(inventoryCredential(record).classification, 'legacy-nonstandard');
   record.legacyCredentialFormat = 'open-passkey-mldsa65-v0';
   assert.equal(inventoryCredential(record).classification, 'unknown');
+});
+
+test('classifies ML-DSA-87 separately and never infers it from an algorithm number alone', () => {
+  const record = { publicKeyCose: vectors87.vectors[0].input.storedPublicKeyCose };
+  assert.equal(inventoryCredential(record).classification, 'standard-mldsa87-encoding');
+  assert.equal(inventoryCredential(record).assurance, 'encoding-only');
+  assert.equal(inventoryCredential(record).verifierPolicy, 'unknown');
+  // A 65 key cannot become an 87 key merely by changing its algorithm identifier.
+  const key65 = Buffer.from(vectors.vectors[0].input.storedPublicKeyCose, 'base64url');
+  const key87Label = Buffer.from(key65);
+  const algorithmOffset = key87Label.indexOf(Buffer.from([0x03, 0x38, 0x30]));
+  assert.notEqual(algorithmOffset, -1);
+  key87Label[algorithmOffset + 2] = 0x31;
+  assert.equal(inventoryCredential({ publicKeyCose: key87Label.toString('base64url') }).classification, 'unknown');
+  assert.equal(inventoryCredential({ ...record, legacyCredentialFormat: 'open-passkey-mldsa65-v0',
+    enrollmentProvenance: 'legacy 65' }).classification, 'unknown');
 });
 
 test('malformed key is unknown rather than inferred from algorithm', () => {

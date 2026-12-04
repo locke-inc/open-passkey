@@ -5,6 +5,7 @@ pub mod composite;
 pub mod cose;
 pub mod es256;
 pub mod mldsa65;
+pub mod mldsa87;
 pub mod packed;
 pub mod types;
 pub mod webauthn;

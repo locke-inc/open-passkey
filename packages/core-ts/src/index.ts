@@ -7,7 +7,7 @@
  *
  * Supported algorithms:
  * - ES256 (ECDSA P-256, COSE alg -7) — classical, widely supported
- * - ML-DSA-65 (FIPS 204 / Dilithium3, COSE alg -49) — post-quantum
+ * - ML-DSA-65 (COSE alg -49) and ML-DSA-87 (COSE alg -50), FIPS 204 — post-quantum
  * Legacy Open Passkey composite verification requires explicit stored provenance.
  * Its -52 identifier conflicts with IANA ESP512.
  */
@@ -43,6 +43,7 @@ export {
 export {
   COSE_ALG_ES256,
   COSE_ALG_MLDSA65,
+  COSE_ALG_MLDSA87,
   COSE_ALG_COMPOSITE_MLDSA65_ES256,
   COSE_KTY_EC2,
   COSE_KTY_MLDSA,

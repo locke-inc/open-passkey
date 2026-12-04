@@ -46,7 +46,9 @@ jobs:
       - name: Check credential inventory and browser bundles
         run: node --test tools/inventory-credentials.test.mjs && node scripts/sync-sdk-bundles.mjs
       - name: Test server-ts
-        run: cd packages/server-ts && npm ci && npm test
+        # Verify this revision's coordinated core/server change, not an older
+        # registry core that cannot verify the algorithms this server offers.
+        run: cd packages/server-ts && npm ci && node ../../scripts/link-local-core.mjs && npm test && npm run build
       - name: Test angular
         run: cd packages/angular && npm ci && npm test
       - name: Audit Angular tooling
@@ -258,7 +260,7 @@ jobs:
       - name: Build TS dependency chain
         run: |
           cd packages/core-ts && npm ci && npm run build
-          cd ../../packages/server-ts && npm ci && npm run build
+          cd ../../packages/server-ts && npm ci && node ../../scripts/link-local-core.mjs && npm run build
           cd ../../packages/server-express && npm ci && npm run build
           cd ../../packages/authenticator-ts && npm ci && npm run build
       # Install Node.js dependencies for Express example and E2E harness

@@ -81,6 +81,7 @@ if err != nil {
 | Constant | COSE alg | Algorithm |
 |----------|----------|-----------|
 | `AlgES256` | -7 | ECDSA P-256 (classical) |
+| `AlgMLDSA87` | -50 | ML-DSA-87 / FIPS 204 (post-quantum) |
 | `AlgMLDSA65` | -49 | ML-DSA-65 / FIPS 204 (post-quantum) |
 | `AlgCompositeMLDSA65ES256` | -52 | Legacy private composite only; -52 is IANA ESP512 |
 

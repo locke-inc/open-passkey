@@ -205,6 +205,13 @@ public final class WebAuthn {
                 }
                 break;
             }
+            case CoseConstants.ALG_MLDSA87: {
+                byte[] pubKeyBytes = (byte[]) coseKey.get(CoseConstants.LABEL_PUB);
+                if (!MLDSA87.verify(pubKeyBytes, verifyData, signature)) {
+                    throw new WebAuthnException("signature_invalid", "ML-DSA-87 signature invalid");
+                }
+                break;
+            }
             case CoseConstants.ALG_COMPOSITE_MLDSA65_ES256: {
                 byte[] compositeKey = (byte[]) coseKey.get(CoseConstants.LABEL_PUB);
                 if (compositeKey == null) {
@@ -267,7 +274,9 @@ public final class WebAuthn {
         Map<Object, Object> key = parseCoseKey(data);
         validatePublicKey(key, null);
         byte[] expected;
-        if (Integer.valueOf(-49).equals(key.get(3))) {
+        if (Integer.valueOf(-50).equals(key.get(3))) {
+            expected = concat(new byte[]{(byte)0xa3, 1, 7, 3, 0x38, 0x31, 0x20, 0x59, 0x0a, 0x20}, (byte[]) key.get(-1));
+        } else if (Integer.valueOf(-49).equals(key.get(3))) {
             expected = concat(new byte[]{(byte)0xa3, 1, 7, 3, 0x38, 0x30, 0x20, 0x59, 7, (byte)0xa0}, (byte[]) key.get(-1));
         } else {
             expected = concat(concat(new byte[]{(byte)0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21, 0x58, 0x20}, (byte[]) key.get(-2)), concat(new byte[]{0x22, 0x58, 0x20}, (byte[]) key.get(-3)));
@@ -286,6 +295,8 @@ public final class WebAuthn {
             valid = ("open-passkey-mldsa65-v0".equals(legacyFormat) || "open-passkey-composite-v0".equals(legacyFormat))
                 && Integer.valueOf(expectedKty).equals(kty) && Integer.valueOf(expectedAlg).equals(alg)
                 && pub instanceof byte[] && ((byte[]) pub).length == size && !key.containsKey(-2);
+        } else if (Integer.valueOf(7).equals(kty) && Integer.valueOf(-50).equals(alg)) {
+            valid = pub instanceof byte[] && ((byte[]) pub).length == MLDSA87.PUBLIC_KEY_SIZE && !key.containsKey(-2);
         } else if (Integer.valueOf(7).equals(kty) && Integer.valueOf(-49).equals(alg)) {
             valid = pub instanceof byte[] && ((byte[]) pub).length == 1952 && !key.containsKey(-2);
         } else if (Integer.valueOf(2).equals(kty) && Integer.valueOf(-7).equals(alg) && Integer.valueOf(1).equals(pub)) {

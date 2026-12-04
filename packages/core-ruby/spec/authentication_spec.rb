@@ -8,6 +8,7 @@ RSpec.describe "Authentication vectors" do
   data = JSON.parse(File.read(vectors_path))
 
   data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/mldsa65_authentication.json", __dir__)))["vectors"]
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/mldsa87_authentication.json", __dir__)))["vectors"]
 
   data["vectors"].each do |vector|
     it vector["name"] do
@@ -32,7 +33,8 @@ RSpec.describe "Authentication vectors" do
         stored_sign_count: input["storedSignCount"].to_i,
         client_data_json: response["clientDataJSON"],
         authenticator_data: response["authenticatorData"],
-        signature: response["signature"]
+        signature: response["signature"],
+        legacy_credential_format: input["legacyCredentialFormat"]
       )
 
       if expected["signCount"]
@@ -48,7 +50,8 @@ RSpec.describe "Authentication vectors" do
           stored_sign_count: input["storedSignCount"].to_i,
           client_data_json: response["clientDataJSON"],
           authenticator_data: response["authenticatorData"],
-          signature: response["signature"]
+          signature: response["signature"],
+          legacy_credential_format: input["legacyCredentialFormat"]
         )
       }.to raise_error(OpenPasskey::WebAuthnError) { |e|
         expect(e.code).to eq(expected["error"])

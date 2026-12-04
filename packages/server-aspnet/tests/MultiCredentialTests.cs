@@ -63,6 +63,17 @@ public class MultiCredentialTests
     }
 
     [Fact]
+    public void BeginRegistration_OffersStandardPqAlgorithmsBeforeClassicalFallback()
+    {
+        var service = new PasskeyService(Config());
+        var response = service.BeginRegistration("new-user", "bob");
+        using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(response));
+        var parameters = json.RootElement.GetProperty("pubKeyCredParams").EnumerateArray().ToArray();
+        Assert.Equal(new[] { -50, -49, -7 }, parameters.Select(p => p.GetProperty("alg").GetInt32()));
+        Assert.All(parameters, p => Assert.Equal("public-key", p.GetProperty("type").GetString()));
+    }
+
+    [Fact]
     public void BeginRegistration_NoExcludeCredentials_ForNewUser()
     {
         var config = Config();

@@ -7,7 +7,7 @@
     <RootNamespace>OpenPasskey.Core</RootNamespace>
     <PackageId>OpenPasskey.Core</PackageId>
     <Version>0.1.4</Version>
-    <Description>Core WebAuthn/FIDO2 protocol verification library with post-quantum support (ES256, ML-DSA-65, ML-DSA-65-ES256)</Description>
+    <Description>Core WebAuthn/FIDO2 protocol verification library with post-quantum support (ES256, ML-DSA-87, ML-DSA-65, legacy ML-DSA-65-ES256)</Description>
     <Authors>Locke Identity Networks Inc.</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/locke-inc/open-passkey</RepositoryUrl>
