@@ -17,7 +17,7 @@ def load_vectors(filename):
 
 # --- Registration vectors ---
 
-@pytest.mark.parametrize("vector", load_vectors("registration.json") + load_vectors("mldsa65_registration.json"), ids=lambda v: v["name"])
+@pytest.mark.parametrize("vector", load_vectors("registration.json") + load_vectors("mldsa65_registration.json") + load_vectors("mldsa87_registration.json"), ids=lambda v: v["name"])
 def test_registration(vector):
     inp = vector["input"]
     credential = inp["credential"]
@@ -55,7 +55,7 @@ def test_registration(vector):
 
 # --- Authentication vectors ---
 
-@pytest.mark.parametrize("vector", load_vectors("authentication.json") + load_vectors("mldsa65_authentication.json"), ids=lambda v: v["name"])
+@pytest.mark.parametrize("vector", load_vectors("authentication.json") + load_vectors("mldsa65_authentication.json") + load_vectors("mldsa87_authentication.json"), ids=lambda v: v["name"])
 def test_authentication(vector):
     inp = vector["input"]
     credential = inp["credential"]

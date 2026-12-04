@@ -1,6 +1,6 @@
 import { createVerify } from "node:crypto";
 import { decode } from "cbor-x";
-import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
+import { ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { base64urlDecode, sha256 } from "./util.js";
 import { verifyClientData } from "./clientdata.js";
 import { parseAuthenticatorData, verifyRPIdHash } from "./authdata.js";
@@ -9,6 +9,7 @@ import {
   validateCredentialPublicKey,
   COSE_ALG_ES256,
   COSE_ALG_MLDSA65,
+  COSE_ALG_MLDSA87,
   COSE_ALG_COMPOSITE_MLDSA65_ES256,
   COSE_KTY_COMPOSITE,
 } from "./cose.js";
@@ -113,7 +114,7 @@ function verifyES256SignatureRaw(
   }
 }
 
-function verifyMLDSA65Signature(
+function verifyMLDSASignature(
   coseKeyBytes: Uint8Array,
   authDataRaw: Uint8Array,
   clientDataHash: Uint8Array,
@@ -124,7 +125,10 @@ function verifyMLDSA65Signature(
 
 
   const verifyData = new Uint8Array([...authDataRaw, ...clientDataHash]);
-  const valid = ml_dsa65.verify(sigBytes, verifyData, pub);
+  const algorithm = raw["3"] === COSE_ALG_MLDSA87 ? ml_dsa87 : ml_dsa65;
+  // Malformed signature lengths are authentication failures, not backend exceptions.
+  let valid = false;
+  try { valid = algorithm.verify(sigBytes, verifyData, pub); } catch { /* reject */ }
 
   if (!valid) {
     throw new SignatureInvalidError();
@@ -228,7 +232,8 @@ export function verifyAuthentication(
       verifyES256Signature(input.storedPublicKeyCose, authDataRaw, clientDataHash, sigBytes);
       break;
     case COSE_ALG_MLDSA65:
-      verifyMLDSA65Signature(input.storedPublicKeyCose, authDataRaw, clientDataHash, sigBytes);
+    case COSE_ALG_MLDSA87:
+      verifyMLDSASignature(input.storedPublicKeyCose, authDataRaw, clientDataHash, sigBytes);
       break;
     case COSE_ALG_COMPOSITE_MLDSA65_ES256:
       verifyCompositeSignature(input.storedPublicKeyCose, authDataRaw, clientDataHash, sigBytes);

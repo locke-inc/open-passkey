@@ -44,18 +44,19 @@ open-passkey/
 | Algorithm | COSE alg | COSE kty | Implementation | Notes |
 |-----------|----------|----------|----------------|-------|
 | Historical Open Passkey composite | historical -52 | historical 9 | Legacy verification only | Nonstandard; -52 is IANA ESP512, explicit trusted provenance required |
+| ML-DSA-87 (FIPS 204) | -50 | 7 (AKP) | Go, TS, Python, Java, .NET, Rust, PHP, Ruby | Pure ML-DSA, empty context; not FIPS 140 validated |
 | ML-DSA-65 (FIPS 204) | -49 | 7 (AKP) | Go, TS, Python, Java, .NET, Rust | Post-quantum, FIPS 204 |
 | ES256 (ECDSA P-256) | -7 | 2 (EC2) | Go, TS, Python, Java, .NET, Rust | Classical, all browsers support |
 
 ### Algorithm Negotiation
-All server bindings offer ML-DSA-65 (-49), then ES256 (-7). Registration validates required key fields and encoding even for fmt=none. Authentication requires explicit per-credential legacyCredentialFormat provenance for historical kty8/-49 or kty9/-52 bytes; unknowns fail closed. See [migration](docs/ALGORITHM_MIGRATION.md).
+All server bindings offer ML-DSA-87 (-50), ML-DSA-65 (-49), then ES256 (-7). This is preference, not a PQ requirement. The software authenticator creates ML-DSA-87 and ES256; native authenticator support is independent. Registration validates required key fields and encoding even for fmt=none. Authentication requires explicit per-credential legacyCredentialFormat provenance for historical kty8/-49 or kty9/-52 bytes; unknowns fail closed. See [migration](docs/ALGORITHM_MIGRATION.md).
 
-### ML-DSA-65 COSE Key Format
+### ML-DSA-87 / ML-DSA-65 COSE Key Format
 ```
 CBOR Map {
   1 (kty): 7        // AKP, RFC 9964
-  3 (alg): -49      // AlgMLDSA65
-  -1 (pub): bytes   // Raw ML-DSA-65 public key (1952 bytes)
+  3 (alg): -50      // AlgMLDSA87 (-49 for ML-DSA-65)
+  -1 (pub): bytes   // Raw ML-DSA-87 public key (2592 bytes; ML-DSA-65: 1952)
 }
 ```
 

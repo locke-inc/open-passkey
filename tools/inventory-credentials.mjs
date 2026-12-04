@@ -36,7 +36,8 @@ export function inventoryCredential(record) {
     } else {
       // Duplicate/optional/noncanonical fields are not standard WebAuthn credential encodings.
       validateRegistrationPublicKey(bytes);
-      result.classification = result.alg === -49 ? 'standard-mldsa65-encoding' : 'classical-es256';
+      const classifications = { '-50': 'standard-mldsa87-encoding', '-49': 'standard-mldsa65-encoding', '-7': 'classical-es256' };
+      result.classification = classifications[result.alg] ?? 'unknown';
     }
   } catch {
     result.action = 'investigate provenance; do not count as post-quantum';

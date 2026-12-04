@@ -20,11 +20,11 @@ import { createCredential } from "@open-passkey/authenticator";
 const result = await createCredential({
   rpId: "example.com",
   rpName: "My App",
-  userId: "user-123",
+  userId: new TextEncoder().encode("user-123"),
   userName: "alice@example.com",
   challenge: challengeBytes, // Uint8Array
   origin: "https://example.com",
-  algorithms: [-7], // ES256
+  algorithms: [-50, -49, -7], // ML-DSA-87, ML-DSA-65, ES256, in RP preference order
   extensions: { credProps: true },
   ceremony: {
     userPresent: true,
@@ -35,8 +35,8 @@ const result = await createCredential({
 });
 
 // result: {
-//   credentialId, rawId, clientDataJSON, attestationObject,
-//   publicKey, publicKeyCose, storedCredential,
+//   credentialId, credential, publicKeyCose,
+//   response: { clientDataJSON, attestationObject, authenticatorData },
 //   clientExtensionResults: { credProps: { rk: true } }
 // }
 ```
@@ -60,8 +60,8 @@ const result = await getAssertion({
 });
 
 // result: {
-//   credentialId, rawId, clientDataJSON,
-//   authenticatorData, signature, userHandle
+//   response: { clientDataJSON, authenticatorData, signature, userHandle },
+//   updatedCredential
 // }
 ```
 
@@ -91,3 +91,26 @@ client-only extension and therefore does not set the authenticator-data ED bit.
 ## License
 
 MIT
+
+## ML-DSA credentials
+
+The producer supports pure FIPS 204 ML-DSA-87 (`alg=-50`) and ML-DSA-65
+(`alg=-49`), with RFC 9964 AKP `kty=7` public keys. It selects the first
+supported algorithm in the relying party's list and signs
+`authenticatorData || SHA256(clientDataJSON)` with empty ML-DSA context.
+The algorithms are implemented in `@noble/post-quantum`; this package is not a
+FIPS 140-3 validated cryptographic module and does not claim NSA product approval.
+
+Persist the complete credential, including `algorithm` and the secret 32-byte
+`privateKeySeed`, using the same protections as any private key. ML-DSA records
+leave the legacy ES256 `privateKeyPkcs8` and `publicKeySpki` fields empty; do not
+serialize the seed into those fields. Expanded ML-DSA secret keys are wiped after
+use, but JavaScript cannot guarantee deletion of all engine/library copies.
+Historical ES256 records without an `algorithm` remain supported. An ML-DSA
+record without its discriminator/seed, or with a mismatched seed/public key,
+fails closed. The returned creation `response.authenticatorData` contains the
+exact bytes carried in its attestation object.
+
+Algorithm support does not provide browser-native UI, user verification, PRF,
+key storage, recovery, or transport guarantees. The embedding provider remains
+responsible for those boundaries and for supplying truthful ceremony facts.

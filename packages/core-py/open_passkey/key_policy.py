@@ -16,7 +16,7 @@ def validate_public_key(data: bytes, legacy_credential_format: str | None = None
         if profile is None or (kty, alg) != profile[:2] or not isinstance(pub, bytes) or len(pub) != profile[2] or -2 in key:
             raise UnsupportedAlgorithmError()
         return
-    if (kty, alg) == (7, -49) and isinstance(pub, bytes) and len(pub) == 1952 and -2 not in key:
+    if kty == 7 and alg in (-49, -50) and isinstance(pub, bytes) and len(pub) == {-49: 1952, -50: 2592}[alg] and -2 not in key:
         return
     if (kty, alg, key.get(-1)) == (2, -7, 1):
         x, y = key.get(-2), key.get(-3)
@@ -32,6 +32,6 @@ def validate_public_key(data: bytes, legacy_credential_format: str | None = None
 def validate_registration_key(data: bytes) -> None:
     validate_public_key(data)
     key = cbor2.loads(data)
-    labels = {1, 3, -1} if key[3] == -49 else {1, 3, -1, -2, -3}
+    labels = {1, 3, -1} if key[3] in (-49, -50) else {1, 3, -1, -2, -3}
     if set(key) != labels or cbor2.dumps(key, canonical=True) != data:
         raise UnsupportedAlgorithmError()

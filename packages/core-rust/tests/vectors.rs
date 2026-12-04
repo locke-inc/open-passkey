@@ -44,6 +44,11 @@ fn test_registration_vectors() {
     )
     .unwrap();
     file.vectors.extend(extra.vectors);
+    let extra: VectorFile = serde_json::from_str(
+        &fs::read_to_string("../../spec/vectors/mldsa87_registration.json").unwrap(),
+    )
+    .unwrap();
+    file.vectors.extend(extra.vectors);
 
     for v in &file.vectors {
         let input = &v.input;
@@ -131,6 +136,15 @@ fn test_authentication_vectors() {
 #[test]
 fn test_mldsa65_authentication_vectors() {
     let data = fs::read_to_string("../../spec/vectors/mldsa65_authentication.json").unwrap();
+    let file: VectorFile = serde_json::from_str(&data).unwrap();
+    for v in &file.vectors {
+        run_authentication_vector(v, None);
+    }
+}
+
+#[test]
+fn test_mldsa87_authentication_vectors() {
+    let data = fs::read_to_string("../../spec/vectors/mldsa87_authentication.json").unwrap();
     let file: VectorFile = serde_json::from_str(&data).unwrap();
     for v in &file.vectors {
         run_authentication_vector(v, None);

@@ -8,9 +8,10 @@ import cbor2
 from .base64url import base64url_decode, base64url_encode
 from .clientdata import verify_client_data
 from .authdata import parse_authenticator_data, verify_rp_id_hash
-from .cose import COSE_ALG_ES256, COSE_ALG_MLDSA65, COSE_ALG_COMPOSITE_MLDSA65_ES256
+from .cose import COSE_ALG_ES256, COSE_ALG_MLDSA65, COSE_ALG_MLDSA87, COSE_ALG_COMPOSITE_MLDSA65_ES256
 from .es256 import verify_es256_signature
 from .mldsa65 import verify_mldsa65_signature
+from .mldsa87 import verify_mldsa87_signature
 from .composite import verify_composite_signature
 from .key_policy import validate_public_key, validate_registration_key
 from .packed import verify_packed_self_attestation, verify_packed_full_attestation
@@ -201,6 +202,8 @@ def verify_authentication(
         verify_es256_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes)
     elif alg == COSE_ALG_MLDSA65:
         verify_mldsa65_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes, legacy_credential_format == "open-passkey-mldsa65-v0")
+    elif alg == COSE_ALG_MLDSA87:
+        verify_mldsa87_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes)
     elif alg == COSE_ALG_COMPOSITE_MLDSA65_ES256:
         verify_composite_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes)
     else:

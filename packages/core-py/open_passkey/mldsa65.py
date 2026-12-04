@@ -16,7 +16,7 @@ def _get_oqs():
         return oqs
     except ImportError:
         raise ImportError(
-            "ML-DSA-65 verification requires liboqs-python. "
+            "ML-DSA verification requires liboqs-python. "
             "Install with: pip install liboqs-python"
         )
 

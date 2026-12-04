@@ -1,6 +1,6 @@
 # open-passkey
 
-An open-source library for adding passkey authentication to any app. Built on [WebAuthn](https://www.w3.org/TR/webauthn-3/), with ES256 and ML-DSA-65 verification in Go, TypeScript, Python, Java, .NET, Rust, PHP, and Ruby.
+An open-source library for adding passkey authentication to any app. Built on [WebAuthn](https://www.w3.org/TR/webauthn-3/), with ES256, ML-DSA-65, and ML-DSA-87 verification in Go, TypeScript, Python, Java, .NET, Rust, PHP, and Ruby.
 
 > **Migration required:** Earlier releases used nonstandard PQ key encodings and advertised a conflicting composite identifier. Read [the migration guide](docs/ALGORITHM_MIGRATION.md) before upgrading an existing credential store. SDK remembered vault unlock is also disabled; fresh PRF evaluation is required.
 
@@ -8,13 +8,14 @@ An open-source library for adding passkey authentication to any app. Built on [W
 
 | Algorithm | COSE alg | Public key encoding | Policy |
 |-----------|----------|---------------------|--------|
+| ML-DSA-87 | `-50` | AKP `kty=7`, raw public key at `-1` | New registration and authentication; [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html) |
 | ML-DSA-65 | `-49` | AKP `kty=7`, raw public key at `-1` | New registration and authentication; [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html) |
 | ES256 | `-7` | EC2 `kty=2`, P-256 | New registration and authentication; classical fallback |
 | Historical Open Passkey composite | historical `-52` | historical `kty=9`, private concatenation format | Existing credentials only, with explicit trusted provenance; re-enroll |
 
 The historical `-52` composite format is not a standardized PQ composite: [IANA assigns `-52` to ESP512](https://www.iana.org/assignments/cose/cose.xhtml). Historical ML-DSA keys with `kty=8` are also nonstandard. Their bytes are never relabeled or automatically treated as standard keys.
 
-New registrations offer `-49`, then `-7`, and validate the credential public key even with `fmt: "none"`. Standard ML-DSA encoding and pure signatures are independently cross-checked between Noble and CIRCL. This does not establish native browser or platform authenticator support for ML-DSA. The software authenticator in this repository currently produces ES256 credentials.
+New registrations offer `-50`, then `-49`, then `-7`, and validate the credential public key even with `fmt: "none"`. Standard ML-DSA encoding and pure signatures are independently cross-checked between Noble and CIRCL. This does not establish native browser or platform authenticator support for ML-DSA. The software authenticator produces ML-DSA-87, ML-DSA-65, or ES256 credentials in requested preference order. Its ML-DSA-87 private seed must be stored encrypted alongside the algorithm discriminator; it is not a PKCS#8 EC key. See [ML-DSA-87 integration](docs/MLDSA87.md).
 
 ## Quick Start
 
@@ -249,7 +250,7 @@ The **core protocol** is pure WebAuthn/FIDO2 verification logic with no framewor
 
 Every core library passes the same 31 shared test vectors. Zero framework dependencies.
 
-| Package | Language | Crypto (ES256) | PQ (ML-DSA-65) | CBOR |
+| Package | Language | Crypto (ES256) | PQ (ML-DSA-65/87) | CBOR |
 |---------|----------|----------------|-----------------|------|
 | `core-go` | Go | `crypto/ecdsa` | `cloudflare/circl` | `fxamacker/cbor` |
 | `core-ts` | TypeScript | `node:crypto` | `@noble/post-quantum` | `cbor-x` |
@@ -405,7 +406,7 @@ cd examples/rails   && bundle install && bundle exec rackup -p 3005
 - **userHandle:** Cross-checked against credential owner in discoverable flow
 - **Sign count:** Rollback detection per SS7.2
 - **Token binding:** `"present"` rejected, `"supported"` allowed
-- **Algorithm negotiation:** ML-DSA-65 (`-49`) preferred, ES256 (`-7`) fallback; legacy formats require explicit stored provenance
+- **Algorithm negotiation:** ML-DSA-87 (`-50`) preferred, ML-DSA-65 (`-49`) and ES256 (`-7`) compatibility; legacy formats require explicit stored provenance
 
 ## Vault (PRF)
 
@@ -503,7 +504,7 @@ cd tools/vecgen && go run main.go -out ../../spec/vectors
 
 ## Roadmap
 
-- [x] ES256 + standard ML-DSA-65 verification; explicit migration policy for historical private formats (8 languages)
+- [x] ES256 + standard ML-DSA-65/87 verification; explicit migration policy for historical private formats (8 languages)
 - [x] 23 server packages covering 25 frameworks (9 TS, 5 Go, 3 Python, 4 PHP, Rails, Spring, ASP.NET, Axum)
 - [x] 6 frontend SDKs (React, Vue, Svelte, Solid, Angular, vanilla JS)
 - [x] Go HTTP server bindings with pluggable stores

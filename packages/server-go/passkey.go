@@ -240,6 +240,7 @@ func (p *Passkey) BeginRegistration(w http.ResponseWriter, r *http.Request) {
 			"displayName": req.Username,
 		},
 		"pubKeyCredParams": []map[string]any{
+			{"type": "public-key", "alg": -50}, // ML-DSA-87 (post-quantum)
 			{"type": "public-key", "alg": -49}, // ML-DSA-65 (post-quantum)
 			{"type": "public-key", "alg": -7},  // ES256 (classical fallback)
 		},

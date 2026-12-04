@@ -4,6 +4,7 @@ module OpenPasskey
   module Cose
     ALG_ES256 = -7
     ALG_MLDSA65 = -49
+    ALG_MLDSA87 = -50
     ALG_COMPOSITE_MLDSA65_ES256 = -52
 
     KTY_EC2 = 2
@@ -13,7 +14,9 @@ module OpenPasskey
     def self.validate_registration_key(data)
       validate_public_key(data)
       key = CborDecoder.decode(data)
-      expected = if key[3] == -49
+      expected = if key[3] == -50
+        [0xa3, 1, 7, 3, 0x38, 0x31, 0x20, 0x59, 0x0a, 0x20].pack("C*") + key[-1]
+      elsif key[3] == -49
         [0xa3, 1, 7, 3, 0x38, 0x30, 0x20, 0x59, 7, 0xa0].pack("C*") + key[-1]
       else
         [0xa5, 1, 2, 3, 0x26, 0x20, 1, 0x21, 0x58, 0x20].pack("C*") + key[-2] + [0x22, 0x58, 0x20].pack("C*") + key[-3]
@@ -29,6 +32,8 @@ module OpenPasskey
         profile = { "open-passkey-mldsa65-v0" => [8, -49, 1952],
                     "open-passkey-composite-v0" => [9, -52, 2017] }[legacy_credential_format]
         valid = profile && [kty, alg] == profile[0, 2] && pub.is_a?(String) && pub.bytesize == profile[2] && !key.key?(-2)
+      elsif [kty, alg] == [7, -50]
+        valid = pub.is_a?(String) && pub.bytesize == MLDSA87_PUB_KEY_SIZE && !key.key?(-2)
       elsif [kty, alg] == [7, -49]
         valid = pub.is_a?(String) && pub.bytesize == 1952 && !key.key?(-2)
       elsif [kty, alg, key[-1]] == [2, -7, 1]
@@ -46,6 +51,7 @@ module OpenPasskey
     end
 
     MLDSA_PUB_KEY_SIZE = 1952
+    MLDSA87_PUB_KEY_SIZE = 2592
     ECDSA_UNCOMPRESSED_SIZE = 65
   end
 end

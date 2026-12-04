@@ -12,6 +12,15 @@ use PHPUnit\Framework\TestCase;
 
 class StoreTest extends TestCase
 {
+    public function testRegistrationOffersStandardPqAlgorithmsBeforeClassicalFallback(): void
+    {
+        $config = new \OpenPasskey\Server\PasskeyConfig('example.com', 'Example', 'https://example.com');
+        $handler = new \OpenPasskey\Server\PasskeyHandler($config);
+        $options = $handler->beginRegistration('new-user', 'bob');
+        $this->assertSame([-50, -49, -7], array_column($options['pubKeyCredParams'], 'alg'));
+        $this->assertSame(['public-key', 'public-key', 'public-key'], array_column($options['pubKeyCredParams'], 'type'));
+    }
+
     public function testChallengeStoreAndConsume(): void
     {
         $store = new MemoryChallengeStore();

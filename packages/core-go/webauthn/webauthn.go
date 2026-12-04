@@ -8,6 +8,7 @@
 // Supported algorithms:
 //   - ES256 (ECDSA P-256, COSE alg -7) — classical, widely supported
 //   - ML-DSA-65 (FIPS 204 / Dilithium3, COSE alg -49) — post-quantum
+//   - ML-DSA-87 (FIPS 204, COSE alg -50) — post-quantum
 //
 // Legacy Open Passkey composite verification requires explicit stored provenance.
 // Its historical -52 identifier conflicts with IANA ESP512; it is not a standard composite.
@@ -33,6 +34,7 @@ import (
 	"time"
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
+	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 	"github.com/fxamacker/cbor/v2"
 )
 
@@ -47,6 +49,7 @@ var cborCTAP2EncMode, _ = cbor.CTAP2EncOptions().EncMode()
 const (
 	AlgES256                 = -7  // ECDSA w/ SHA-256 on P-256
 	AlgMLDSA65               = -49 // ML-DSA-65 (Dilithium3, FIPS 204)
+	AlgMLDSA87               = -50 // ML-DSA-87 (FIPS 204)
 	AlgCompositeMLDSA65ES256 = -52 // Deprecated: legacy Open Passkey format only; IANA -52 is ESP512.
 )
 
@@ -1211,6 +1214,30 @@ func decodeMLDSA65PublicKeyWithFormat(data []byte, format LegacyCredentialFormat
 	return &pk, nil
 }
 
+// decodeMLDSA87PublicKey accepts only the standard RFC 9964 AKP profile.
+// ML-DSA-87 has no historical Open Passkey format or migration exception.
+func decodeMLDSA87PublicKey(data []byte) (*mldsa87.PublicKey, error) {
+	var key coseMLDSAKey
+	if err := cborDecMode.Unmarshal(data, &key); err != nil {
+		return nil, ErrUnsupportedAlg
+	}
+	if key.Kty != KtyMLDSA || key.Alg != AlgMLDSA87 || len(key.Pub) != mldsa87.PublicKeySize {
+		return nil, ErrUnsupportedAlg
+	}
+	var fields map[int]cbor.RawMessage
+	if err := cborDecMode.Unmarshal(data, &fields); err != nil {
+		return nil, ErrUnsupportedAlg
+	}
+	if _, private := fields[-2]; private {
+		return nil, ErrUnsupportedAlg
+	}
+	var pk mldsa87.PublicKey
+	if err := pk.UnmarshalBinary(key.Pub); err != nil {
+		return nil, ErrUnsupportedAlg
+	}
+	return &pk, nil
+}
+
 // --- Composite ML-DSA-65-ES256 key decoding ---
 
 // coseCompositeKey holds the composite key fields.
@@ -1304,6 +1331,15 @@ func verifySignatureMLDSA65(pubKey *mldsa65.PublicKey, authData, clientDataJSON,
 	return nil
 }
 
+func verifySignatureMLDSA87(pubKey *mldsa87.PublicKey, authData, clientDataJSON, signatureBytes []byte) error {
+	clientDataHash := sha256.Sum256(clientDataJSON)
+	verifyData := append(append([]byte{}, authData...), clientDataHash[:]...)
+	if !mldsa87.Verify(pubKey, verifyData, nil, signatureBytes) {
+		return ErrSignatureInvalid
+	}
+	return nil
+}
+
 // verifySignatureComposite verifies an ML-DSA-65-ES256 composite signature.
 // The composite signature format is: 4-byte big-endian ML-DSA sig length || ML-DSA sig || ES256 DER sig.
 // Both components must verify independently for the composite to be valid.
@@ -1360,6 +1396,13 @@ func verifySignatureWithFormat(coseKeyData, authData, clientDataJSON, signatureB
 		}
 		return verifySignatureMLDSA65(pubKey, authData, clientDataJSON, signatureBytes)
 
+	case AlgMLDSA87:
+		pubKey, err := decodeMLDSA87PublicKey(coseKeyData)
+		if err != nil {
+			return err
+		}
+		return verifySignatureMLDSA87(pubKey, authData, clientDataJSON, signatureBytes)
+
 	case AlgCompositeMLDSA65ES256:
 		pubKey, err := decodeCompositePublicKey(coseKeyData)
 		if err != nil {
@@ -1387,6 +1430,9 @@ func validateCredentialPublicKey(data []byte, format LegacyCredentialFormat) err
 			return err
 		case AlgMLDSA65:
 			_, err := decodeMLDSA65PublicKey(data)
+			return err
+		case AlgMLDSA87:
+			_, err := decodeMLDSA87PublicKey(data)
 			return err
 		}
 	case LegacyMLDSA65V0:

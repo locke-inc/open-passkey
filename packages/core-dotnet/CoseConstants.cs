@@ -5,6 +5,7 @@ public static class CoseConstants
     // Algorithm identifiers
     public const int AlgES256 = -7;
     public const int AlgMLDSA65 = -49;
+    public const int AlgMLDSA87 = -50;
     public const int AlgCompositeMLDSA65ES256 = -52;
 
     // Key type identifiers
@@ -14,6 +15,7 @@ public static class CoseConstants
 
     // ML-DSA-65 public key size (FIPS 204)
     public const int MLDSA65PubKeySize = 1952;
+    public const int MLDSA87PubKeySize = 2592;
 
     // Uncompressed EC P-256 point: 0x04 || x(32) || y(32)
     public const int ECDSAUncompressedSize = 65;

@@ -2,7 +2,7 @@ import {
   verifyRegistration,
   verifyAuthentication,
   COSE_ALG_ES256,
-  COSE_ALG_MLDSA65,
+  COSE_ALG_MLDSA65, COSE_ALG_MLDSA87,
 } from "@open-passkey/core";
 import { base64urlEncode, base64urlDecode } from "./base64url.js";
 import type { SessionConfig, SessionTokenData } from "./session.js";
@@ -115,6 +115,7 @@ export class Passkey {
         displayName: req.username,
       },
       pubKeyCredParams: [
+        { type: "public-key", alg: COSE_ALG_MLDSA87 },
         { type: "public-key", alg: COSE_ALG_MLDSA65 },
         { type: "public-key", alg: COSE_ALG_ES256 },
       ],

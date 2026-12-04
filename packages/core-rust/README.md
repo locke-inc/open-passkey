@@ -76,6 +76,7 @@ match verify_registration(input) {
 | Algorithm | COSE alg | Notes |
 |-----------|----------|-------|
 | ES256 (ECDSA P-256) | -7 | Classical, all browsers |
+| ML-DSA-87 | -50 | Post-quantum (FIPS 204), AKP `kty=7` |
 | ML-DSA-65 | -49 | Post-quantum, FIPS 204 |
 | ML-DSA-65-ES256 | -52 | Legacy private format; explicit stored provenance required |
 

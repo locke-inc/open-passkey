@@ -151,6 +151,9 @@ public static class WebAuthn
             case CoseConstants.AlgMLDSA65:
                 MLDSA65.Verify(input.StoredPublicKeyCose, verifyData, sigBytes, input.LegacyCredentialFormat == "open-passkey-mldsa65-v0");
                 break;
+            case CoseConstants.AlgMLDSA87:
+                MLDSA87.Verify(input.StoredPublicKeyCose, verifyData, sigBytes);
+                break;
             case CoseConstants.AlgCompositeMLDSA65ES256:
                 Composite.Verify(input.StoredPublicKeyCose, verifyData, sigBytes);
                 break;
@@ -175,7 +178,9 @@ public static class WebAuthn
         var key = CBORObject.DecodeFromBytes(data);
         ValidatePublicKey(key, null);
         byte[] expected;
-        if (key[CBORObject.FromObject(3)].AsInt32() == -49)
+        if (key[CBORObject.FromObject(3)].AsInt32() == -50)
+            expected = Convert.FromHexString("A3010703383120590A20").Concat(key[CBORObject.FromObject(-1)].GetByteString()).ToArray();
+        else if (key[CBORObject.FromObject(3)].AsInt32() == -49)
             expected = Convert.FromHexString("A30107033830205907A0").Concat(key[CBORObject.FromObject(-1)].GetByteString()).ToArray();
         else
             expected = Convert.FromHexString("A5010203262001215820").Concat(key[CBORObject.FromObject(-2)].GetByteString())
@@ -195,6 +200,11 @@ public static class WebAuthn
             valid = (legacyFormat == "open-passkey-mldsa65-v0" || legacyFormat == "open-passkey-composite-v0")
                 && kty == expectedKty && alg == (expectedKty == 8 ? -49 : -52)
                 && pub?.Type == CBORType.ByteString && pub.GetByteString().Length == (expectedKty == 8 ? 1952 : 2017)
+                && !key.ContainsKey(CBORObject.FromObject(-2));
+        }
+        else if (kty == 7 && alg == -50)
+        {
+            valid = pub?.Type == CBORType.ByteString && pub.GetByteString().Length == CoseConstants.MLDSA87PubKeySize
                 && !key.ContainsKey(CBORObject.FromObject(-2));
         }
         else if (kty == 7 && alg == -49)

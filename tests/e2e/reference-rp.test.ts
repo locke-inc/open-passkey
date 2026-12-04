@@ -39,6 +39,45 @@ async function register(
 }
 
 describe("local external-passkey relying party", () => {
+  it("negotiates ML-DSA-87 and verifies its complete registration/assertion without claiming UV", async () => {
+    const rp = new ReferenceRelyingParty();
+    const options = rp.beginRegistration({ userId: "pq87", userName: "pq87@example.test" });
+    expect(options.algorithms).toEqual([-50, -49, -7]);
+    const created = await createCredential({
+      rpId: rp.rpId, rpName: rp.rpName, origin: rp.origin,
+      userId: options.user.id, userName: options.user.name,
+      challenge: options.challenge, algorithms: options.algorithms, ceremony: PRESENT,
+    });
+    expect(created.credential.algorithm).toBe(-50);
+    rp.finishRegistration(options.ceremonyId, created.credentialId, created.response);
+    const login = rp.beginAuthentication({ userId: "pq87", userVerification: "discouraged" });
+    const assertion = await getAssertion({
+      rpId: rp.rpId, origin: rp.origin, challenge: login.challenge,
+      credential: created.credential, userVerification: "discouraged", ceremony: PRESENT,
+    });
+    expect(Buffer.from(assertion.response.signature, "base64url").length).toBe(4627);
+    expect(rp.finishAuthentication(login.ceremonyId, created.credential.credentialId, assertion.response))
+      .toMatchObject({ userId: "pq87", flags: 0x19, signCount: 0 });
+  });
+
+  it("retains ES256 registration and login for classical-compatible clients", async () => {
+    const rp = new ReferenceRelyingParty();
+    const options = rp.beginRegistration({ userId: "classical", userName: "classical@example.test" });
+    const created = await createCredential({
+      rpId: rp.rpId, rpName: rp.rpName, origin: rp.origin,
+      userId: options.user.id, userName: options.user.name,
+      challenge: options.challenge, algorithms: [-7], ceremony: PRESENT,
+    });
+    rp.finishRegistration(options.ceremonyId, created.credentialId, created.response);
+    const login = rp.beginAuthentication({ userId: "classical", userVerification: "discouraged" });
+    const assertion = await getAssertion({
+      rpId: rp.rpId, origin: rp.origin, challenge: login.challenge,
+      credential: created.credential, ceremony: PRESENT,
+    });
+    expect(rp.finishAuthentication(login.ceremonyId, created.credential.credentialId, assertion.response).userId)
+      .toBe("classical");
+  });
+
   it("registers and authenticates an explicit allowCredentials match cryptographically", async () => {
     const rp = new ReferenceRelyingParty();
     const credential = await register(rp, "ada", "ada@example.test");

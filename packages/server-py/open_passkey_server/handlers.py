@@ -45,6 +45,7 @@ class PasskeyHandler:
                 "displayName": username,
             },
             "pubKeyCredParams": [
+                {"type": "public-key", "alg": -50},
                 {"type": "public-key", "alg": -49},
                 {"type": "public-key", "alg": -7},
             ],

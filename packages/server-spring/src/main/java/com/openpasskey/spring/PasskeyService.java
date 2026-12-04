@@ -87,6 +87,7 @@ public class PasskeyService {
             "displayName", username
         ));
         options.put("pubKeyCredParams", List.of(
+            Map.of("type", "public-key", "alg", -50),
             Map.of("type", "public-key", "alg", -49),
             Map.of("type", "public-key", "alg", -7)
         ));

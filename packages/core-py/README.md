@@ -8,7 +8,7 @@ Core WebAuthn/FIDO2 protocol verification for Python. No HTTP, no sessions, no f
 pip install open-passkey
 ```
 
-For post-quantum algorithm support (ML-DSA-65, ML-DSA-65-ES256 composite):
+For post-quantum algorithm support (ML-DSA-87, ML-DSA-65, legacy ML-DSA-65-ES256 composite):
 
 ```bash
 pip install open-passkey[pq]
@@ -68,6 +68,7 @@ All binary inputs and outputs are base64url-encoded strings (no padding).
 | Algorithm | COSE alg | Notes |
 |-----------|----------|-------|
 | ES256 (ECDSA P-256) | -7 | Classical, all browsers |
+| ML-DSA-87 | -50 | Post-quantum (FIPS 204), AKP `kty=7` |
 | ML-DSA-65 | -49 | Post-quantum (FIPS 204), requires liboqs |
 | ML-DSA-65-ES256 composite | -52 | Legacy private format; requires liboqs and explicit provenance |
 
@@ -79,7 +80,7 @@ Supports `none` and `packed` (self-attestation and full x5c chain).
 
 - `cryptography>=41.0`
 - `cbor2>=5.4`
-- Optional: `liboqs-python>=0.14` (for ML-DSA-65; requires `liboqs` C library)
+- Optional: `liboqs-python>=0.14` (for ML-DSA-65/87; requires `liboqs` C library)
 
 ## Testing
 

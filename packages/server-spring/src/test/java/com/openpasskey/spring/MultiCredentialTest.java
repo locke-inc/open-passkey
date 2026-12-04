@@ -57,6 +57,15 @@ class MultiCredentialTest {
         assertEquals("public-key", excludeList.get(1).get("type"));
     }
 
+    @SuppressWarnings("unchecked")
+    @Test void beginRegistration_offersStandardPqAlgorithmsBeforeClassicalFallback() throws Stores.PasskeyException {
+        var service = new PasskeyService(props(false), new Stores.MemoryChallengeStore(), new Stores.MemoryCredentialStore());
+        var response = service.beginRegistration("new-user", "bob");
+        var parameters = (List<Map<String, Object>>) response.get("pubKeyCredParams");
+        assertEquals(List.of(-50, -49, -7), parameters.stream().map(p -> p.get("alg")).toList());
+        assertTrue(parameters.stream().allMatch(p -> "public-key".equals(p.get("type"))));
+    }
+
     @Test void beginRegistration_noExcludeCredentials_forNewUser() throws Stores.PasskeyException {
         var service = new PasskeyService(props(false), new Stores.MemoryChallengeStore(), new Stores.MemoryCredentialStore());
 

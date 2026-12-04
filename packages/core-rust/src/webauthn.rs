@@ -7,6 +7,7 @@ use crate::composite;
 use crate::cose;
 use crate::es256;
 use crate::mldsa65;
+use crate::mldsa87;
 use crate::packed;
 use crate::types::{
     AuthenticationInput, AuthenticationResult, RegistrationInput, RegistrationResult, WebAuthnError,
@@ -55,8 +56,9 @@ fn validate_public_key(
                 && pub_key.as_ref().map_or(false, |p| p.len() == n)
                 && !has(-2)
         })
-    } else if kty == Some(7) && alg == Some(-49) {
-        pub_key.as_ref().map_or(false, |p| p.len() == 1952) && !has(-2)
+    } else if kty == Some(7) && matches!(alg, Some(-49) | Some(-50)) {
+        let size = if alg == Some(-50) { 2592 } else { 1952 };
+        pub_key.as_ref().map_or(false, |p| p.len() == size) && !has(-2)
     } else {
         kty == Some(2)
             && alg == Some(-7)
@@ -74,8 +76,13 @@ fn validate_public_key(
 
 fn validate_registration_key(data: &[u8], map: &[(Value, Value)]) -> Result<(), WebAuthnError> {
     validate_public_key(map, None)?;
-    let mut expected = if get_cose_int_value(map, 3) == Some(-49) {
-        let mut key = vec![0xa3, 1, 7, 3, 0x38, 0x30, 0x20, 0x59, 7, 0xa0];
+    let alg = get_cose_int_value(map, 3);
+    let mut expected = if matches!(alg, Some(-49) | Some(-50)) {
+        let mut key = if alg == Some(-50) {
+            vec![0xa3, 1, 7, 3, 0x38, 0x31, 0x20, 0x59, 0x0a, 0x20]
+        } else {
+            vec![0xa3, 1, 7, 3, 0x38, 0x30, 0x20, 0x59, 7, 0xa0]
+        };
         key.extend_from_slice(&get_cose_bytes(map, -1).unwrap());
         key
     } else {
@@ -271,6 +278,16 @@ pub fn verify_authentication(
                 .ok_or_else(|| WebAuthnError::InvalidInput("missing pub in COSE key".into()))?;
 
             mldsa65::verify_mldsa65(
+                &pub_key,
+                &auth_data_bytes,
+                &client_data.raw_bytes,
+                &signature_bytes,
+            )?;
+        }
+        cose::COSE_ALG_MLDSA87 => {
+            let pub_key = get_cose_bytes(map, cose::COSE_KEY_PUB)
+                .ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
+            mldsa87::verify_mldsa87(
                 &pub_key,
                 &auth_data_bytes,
                 &client_data.raw_bytes,

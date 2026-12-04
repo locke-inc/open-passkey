@@ -33,12 +33,12 @@ class VectorTest extends TestCase
 
     public static function registrationVectors(): array
     {
-        return array_merge(self::namedVectors('registration.json'), self::namedVectors('mldsa65_registration.json'));
+        return array_merge(self::namedVectors('registration.json'), self::namedVectors('mldsa65_registration.json'), self::namedVectors('mldsa87_registration.json'));
     }
 
     public static function authenticationVectors(): array
     {
-        return array_merge(self::namedVectors('authentication.json'), self::namedVectors('mldsa65_authentication.json'));
+        return array_merge(self::namedVectors('authentication.json'), self::namedVectors('mldsa65_authentication.json'), self::namedVectors('mldsa87_authentication.json'));
     }
 
     public static function hybridAuthenticationVectors(): array
@@ -106,6 +106,7 @@ class VectorTest extends TestCase
     private function runAuthenticationVector(array $vector, ?string $legacyFormat = null): void
     {
         $input = $vector['input'];
+        $legacyFormat = $input['legacyCredentialFormat'] ?? $legacyFormat;
         $credential = $input['credential'];
         $response = $credential['response'];
 
