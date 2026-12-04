@@ -29,7 +29,7 @@
   "type": "module",
   "devDependencies": {
     "typescript": "^5.9.3",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@noble/post-quantum": "0.5.4",
