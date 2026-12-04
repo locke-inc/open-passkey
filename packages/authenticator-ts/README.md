@@ -24,7 +24,7 @@ const result = await createCredential({
   userName: "alice@example.com",
   challenge: challengeBytes, // Uint8Array
   origin: "https://example.com",
-  algorithms: [-50, -49, -7], // ML-DSA-87, ML-DSA-65, ES256, in RP preference order
+  algorithms: [-50, -35, -257, -7], // ML-DSA-87, ES384, RSA, ES256, in RP preference order
   extensions: { credProps: true },
   ceremony: {
     userPresent: true,
@@ -114,3 +114,27 @@ exact bytes carried in its attestation object.
 Algorithm support does not provide browser-native UI, user verification, PRF,
 key storage, recovery, or transport guarantees. The embedding provider remains
 responsible for those boundaries and for supplying truthful ceremony facts.
+
+## Classical compatibility and experimental SLH-DSA
+
+ES384 (`-35`) uses P-384 and SHA-384. RS256 (`-257`) uses RSA PKCS#1 v1.5 with
+SHA-256; creation generates a 4096-bit modulus and exponent 65537. RSA signing
+rejects keys outside 2048–8192 bits. Classical credentials retain PKCS#8/SPKI
+serialization and have no `privateKeySeed`. These algorithms remain vulnerable
+to a sufficiently capable quantum computer; their presence is compatibility,
+not a PQ-only policy.
+
+The producer also implements **SLH-DSA-SHA2-128s** from FIPS 205 using the
+explicitly private experimental COSE identifier **`-65537`**. This identifier is
+not an IANA assignment and is not a standard passkey interoperability claim.
+Both `createCredential` and `getAssertion` require trusted
+`experimentalSlhDsa: true` to use it. The relying party must request `-65537`
+and independently enable the same profile in its verifier; untrusted webpage
+input must never set that policy. Draft placeholder IDs `-51`/`-52` are not used.
+
+The SLH credential stores `algorithm: -65537` and a **48-byte** `privateKeySeed`;
+its public COSE key is AKP `kty=7` with a 32-byte public key at `-1`. Pure FIPS 205
+signatures use empty context and are 7856 bytes. The PKCS#8/SPKI fields are empty.
+Consumers assuming every PQ seed is 32 bytes must update their storage format
+before enabling this profile. `SLH-DSA-SHA2-128s` is NIST category 1, whereas
+ML-DSA-87 is category 5; it provides mathematical diversity, not equal strength.

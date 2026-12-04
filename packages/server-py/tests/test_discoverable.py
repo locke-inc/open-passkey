@@ -104,5 +104,42 @@ def test_userhandle_mismatch_still_rejected():
 def test_registration_prefers_mldsa87_and_preserves_native_fallback_and_prf():
     handler, _ = make_handler()
     options = handler.begin_registration("new-reader", "reader@example.com")
-    assert [p["alg"] for p in options["pubKeyCredParams"]] == [-50, -49, -7]
+    assert [p["alg"] for p in options["pubKeyCredParams"]] == [-50, -35, -257, -7]
     assert options["extensions"]["prf"]["eval"]["first"]
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_experimental_slh_policy_is_server_owned_for_both_ceremonies(enabled):
+    import json
+    from pathlib import Path
+    from open_passkey_server.base64url import b64url_decode
+    vectors = Path(__file__).resolve().parents[3] / "spec" / "vectors"
+    def fixture(kind):
+        return json.loads((vectors / f"slhdsa128s_{kind}.json").read_text())["vectors"][0]["input"]
+    challenges, credentials = MemoryChallengeStore(), MemoryCredentialStore()
+    handler = PasskeyHandler(PasskeyConfig(rp_id="example.com", rp_display_name="Example",
+        origin="https://example.com", challenge_store=challenges, credential_store=credentials,
+        experimental_slh_dsa=enabled))
+    options = handler.begin_registration("owner", "reader")
+    assert [p["alg"] for p in options["pubKeyCredParams"]] == ([-50, -65537, -35, -257, -7] if enabled else [-50, -35, -257, -7])
+    registration = fixture("registration")
+    credential = registration["credential"]
+    credential["experimentalSlhDsa"] = True
+    credential["response"]["experimentalSlhDsa"] = True
+    challenges.store("owner", json.dumps({"challenge": registration["expectedChallenge"], "prfSalt": "AA"}), 300)
+    if enabled:
+        assert handler.finish_registration("owner", credential)["registered"]
+    else:
+        with pytest.raises(PasskeyError, match="registration verification failed"):
+            handler.finish_registration("owner", credential)
+    authentication = fixture("authentication")
+    credentials.store(StoredCredential(credential_id=b64url_decode(authentication["credential"]["id"]),
+        public_key_cose=b64url_decode(authentication["storedPublicKeyCose"]), sign_count=0, user_id="owner"))
+    challenges.store("owner", authentication["expectedChallenge"], 300)
+    assertion = authentication["credential"]
+    assertion["experimentalSlhDsa"] = True
+    if enabled:
+        assert handler.finish_authentication("owner", assertion)["authenticated"]
+    else:
+        with pytest.raises(PasskeyError, match="authentication verification failed"):
+            handler.finish_authentication("owner", assertion)

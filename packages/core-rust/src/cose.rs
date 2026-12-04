@@ -1,5 +1,9 @@
 /// COSE algorithm identifiers
 pub const COSE_ALG_ES256: i128 = -7;
+pub const COSE_ALG_ES384: i128 = -35;
+pub const COSE_ALG_RS256: i128 = -257;
+/// Private-use experimental profile; not an IANA assignment.
+pub const COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S: i128 = -65537;
 pub const COSE_ALG_MLDSA65: i128 = -49;
 pub const COSE_ALG_MLDSA87: i128 = -50;
 pub const COSE_ALG_COMPOSITE_MLDSA65_ES256: i128 = -52;

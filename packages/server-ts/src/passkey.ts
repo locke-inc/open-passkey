@@ -2,7 +2,8 @@ import {
   verifyRegistration,
   verifyAuthentication,
   COSE_ALG_ES256,
-  COSE_ALG_MLDSA65, COSE_ALG_MLDSA87,
+  COSE_ALG_MLDSA87, COSE_ALG_ES384, COSE_ALG_RS256,
+  COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S,
 } from "@open-passkey/core";
 import { base64urlEncode, base64urlDecode } from "./base64url.js";
 import type { SessionConfig, SessionTokenData } from "./session.js";
@@ -46,6 +47,7 @@ export class Passkey {
   private readonly additionalOrigins?: string[];
   private readonly sessionConfig?: SessionConfig;
   private readonly prfSalt?: Uint8Array;
+  private readonly experimentalSlhDsa: boolean;
 
   constructor(config: PasskeyConfig) {
     if (!config.rpId) throw new PasskeyError(500, "rpId is required");
@@ -77,6 +79,7 @@ export class Passkey {
     this.challengeTimeout = config.challengeTimeout ?? 300_000;
     this.allowMultipleCredentials = config.allowMultipleCredentials ?? false;
     this.prfSalt = config.prfSalt;
+    this.experimentalSlhDsa = config.experimentalSlhDsa === true;
   }
 
   private generateChallenge(): string {
@@ -116,7 +119,9 @@ export class Passkey {
       },
       pubKeyCredParams: [
         { type: "public-key", alg: COSE_ALG_MLDSA87 },
-        { type: "public-key", alg: COSE_ALG_MLDSA65 },
+        ...(this.experimentalSlhDsa ? [{ type: "public-key", alg: COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S }] : []),
+        { type: "public-key", alg: COSE_ALG_ES384 },
+        { type: "public-key", alg: COSE_ALG_RS256 },
         { type: "public-key", alg: COSE_ALG_ES256 },
       ],
       authenticatorSelection: {
@@ -155,6 +160,7 @@ export class Passkey {
       expectedChallenge: stored.challenge,
       expectedOrigin: this.origin,
       additionalOrigins: this.additionalOrigins,
+      experimentalSlhDsa: this.experimentalSlhDsa,
       clientDataJSON: req.credential.response.clientDataJSON,
       attestationObject: req.credential.response.attestationObject,
     });
@@ -269,6 +275,7 @@ export class Passkey {
       expectedChallenge: challenge,
       expectedOrigin: this.origin,
       additionalOrigins: this.additionalOrigins,
+      experimentalSlhDsa: this.experimentalSlhDsa,
       storedPublicKeyCose: stored.publicKeyCose,
       legacyCredentialFormat: stored.legacyCredentialFormat,
       storedSignCount: stored.signCount,

@@ -17,8 +17,44 @@ class StoreTest extends TestCase
         $config = new \OpenPasskey\Server\PasskeyConfig('example.com', 'Example', 'https://example.com');
         $handler = new \OpenPasskey\Server\PasskeyHandler($config);
         $options = $handler->beginRegistration('new-user', 'bob');
-        $this->assertSame([-50, -49, -7], array_column($options['pubKeyCredParams'], 'alg'));
-        $this->assertSame(['public-key', 'public-key', 'public-key'], array_column($options['pubKeyCredParams'], 'type'));
+        $this->assertSame([-50, -35, -257, -7], array_column($options['pubKeyCredParams'], 'alg'));
+        $this->assertSame(['public-key', 'public-key', 'public-key', 'public-key'], array_column($options['pubKeyCredParams'], 'type'));
+    }
+
+    public function testExperimentalSlhPolicyIsServerOwnedForBothCeremonies(): void
+    {
+        $vectors = __DIR__ . '/../../../spec/vectors/';
+        $registration = json_decode(file_get_contents($vectors . 'slhdsa128s_registration.json'), true)['vectors'][0]['input'];
+        $authentication = json_decode(file_get_contents($vectors . 'slhdsa128s_authentication.json'), true)['vectors'][0]['input'];
+        foreach ([false, true] as $enabled) {
+            $config = new \OpenPasskey\Server\PasskeyConfig('example.com', 'Example', 'https://example.com', experimentalSlhDsa: $enabled);
+            $handler = new \OpenPasskey\Server\PasskeyHandler($config);
+            $options = $handler->beginRegistration('owner', 'reader');
+            $this->assertSame($enabled ? [-50,-65537,-35,-257,-7] : [-50,-35,-257,-7], array_column($options['pubKeyCredParams'], 'alg'));
+            $credential = $registration['credential'];
+            $credential['experimentalSlhDsa'] = true;
+            $credential['response']['experimentalSlhDsa'] = true;
+            $config->challengeStore->store('owner', json_encode(['challenge'=>$registration['expectedChallenge'], 'prfSalt'=>'AA']), 300);
+            try {
+                $result = $handler->finishRegistration('owner', $credential);
+                $this->assertTrue($enabled, 'Client input enabled experimental registration');
+                $this->assertTrue($result['registered']);
+            } catch (PasskeyError $e) {
+                $this->assertFalse($enabled, $e->getMessage());
+            }
+            $config->credentialStore->store(new StoredCredential(
+                \OpenPasskey\Base64Url::decode($authentication['credential']['id']),
+                \OpenPasskey\Base64Url::decode($authentication['storedPublicKeyCose']), 0, 'owner'));
+            $config->challengeStore->store('owner', $authentication['expectedChallenge'], 300);
+            $credential = $authentication['credential']; $credential['experimentalSlhDsa'] = true;
+            try {
+                $result = $handler->finishAuthentication('owner', $credential);
+                $this->assertTrue($enabled, 'Client input enabled experimental authentication');
+                $this->assertTrue($result['authenticated']);
+            } catch (PasskeyError $e) {
+                $this->assertFalse($enabled, $e->getMessage());
+            }
+        }
     }
 
     public function testChallengeStoreAndConsume(): void

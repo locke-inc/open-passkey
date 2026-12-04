@@ -62,7 +62,7 @@ class MultiCredentialTest {
         var service = new PasskeyService(props(false), new Stores.MemoryChallengeStore(), new Stores.MemoryCredentialStore());
         var response = service.beginRegistration("new-user", "bob");
         var parameters = (List<Map<String, Object>>) response.get("pubKeyCredParams");
-        assertEquals(List.of(-50, -49, -7), parameters.stream().map(p -> p.get("alg")).toList());
+        assertEquals(List.of(-50, -35, -257, -7), parameters.stream().map(p -> p.get("alg")).toList());
         assertTrue(parameters.stream().allMatch(p -> "public-key".equals(p.get("type"))));
     }
 
@@ -71,5 +71,35 @@ class MultiCredentialTest {
 
         Map<String, Object> resp = service.beginRegistration("new-user", "bob");
         assertNull(resp.get("excludeCredentials"));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test void experimentalSlhPolicy_isServerOwned_forBothCeremonies() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var directory = java.nio.file.Path.of("../../spec/vectors");
+        var registration = mapper.readTree(directory.resolve("slhdsa128s_registration.json").toFile()).get("vectors").get(0).get("input");
+        var authentication = mapper.readTree(directory.resolve("slhdsa128s_authentication.json").toFile()).get("vectors").get(0).get("input");
+        for (boolean enabled : new boolean[]{false, true}) {
+            var properties = props(false); properties.setExperimentalSlhDsa(enabled);
+            var challenges = new Stores.MemoryChallengeStore();
+            var credentials = new Stores.MemoryCredentialStore();
+            var service = new PasskeyService(properties, challenges, credentials);
+            var options = service.beginRegistration("owner", "reader");
+            var algorithms = (List<Map<String,Object>>) options.get("pubKeyCredParams");
+            assertEquals(enabled ? List.of(-50,-65537,-35,-257,-7) : List.of(-50,-35,-257,-7), algorithms.stream().map(p -> p.get("alg")).toList());
+            Map<String,Object> credential = mapper.convertValue(registration.get("credential"), Map.class);
+            credential.put("experimentalSlhDsa", true);
+            ((Map<String,Object>)credential.get("response")).put("experimentalSlhDsa", true);
+            challenges.store("owner", mapper.writeValueAsString(Map.of("challenge",registration.get("expectedChallenge").asText(),"prfSalt","AA")),300);
+            if (enabled) assertEquals(true, service.finishRegistration("owner",credential,false).get("registered"));
+            else assertThrows(com.openpasskey.core.WebAuthnException.class, () -> service.finishRegistration("owner",credential,false));
+            var decoder = java.util.Base64.getUrlDecoder();
+            credentials.store(new Stores.StoredCredential(decoder.decode(authentication.get("credential").get("id").asText()), decoder.decode(authentication.get("storedPublicKeyCose").asText()), 0,"owner",null,false));
+            challenges.store("owner",authentication.get("expectedChallenge").asText(),300);
+            Map<String,Object> assertion = mapper.convertValue(authentication.get("credential"),Map.class);
+            assertion.put("experimentalSlhDsa",true);
+            if (enabled) assertEquals(true,service.finishAuthentication("owner",assertion).get("authenticated"));
+            else assertThrows(com.openpasskey.core.WebAuthnException.class, () -> service.finishAuthentication("owner",assertion));
+        }
     }
 }

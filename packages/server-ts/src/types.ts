@@ -38,6 +38,8 @@ export interface PasskeyConfig {
   challengeLength?: number; // bytes, default 32
   challengeTimeout?: number; // milliseconds, default 300000 (5 min)
   allowMultipleCredentials?: boolean; // default false
+  /** Private-use SLH-DSA-SHA2-128s profile; default false, requires matching authenticator opt-in. */
+  experimentalSlhDsa?: boolean;
   session?: SessionConfig;
 
   /**

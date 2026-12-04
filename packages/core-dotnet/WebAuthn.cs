@@ -72,7 +72,7 @@ public static class WebAuthn
         if ((parsed.Flags & 0x08) == 0 && (parsed.Flags & 0x10) != 0)
             throw new WebAuthnException("invalid_backup_state");
 
-        ValidateRegistrationKey(parsed.CredentialKey!);
+        ValidateRegistrationKey(parsed.CredentialKey!, input.ExperimentalSlhDsa);
 
         // Verify packed attestation
         if (fmt == "packed" && attStmtSig != null)
@@ -86,6 +86,7 @@ public static class WebAuthn
             else
             {
                 // Self-attestation
+                if (attStmtAlg != CBORObject.DecodeFromBytes(parsed.CredentialKey!)[CBORObject.FromObject(3)].AsInt32()) throw new WebAuthnException("unsupported_cose_algorithm");
                 PackedAttestation.VerifySelfAttestation(parsed.CredentialKey!, authData, clientDataJSONRaw, attStmtSig);
             }
         }
@@ -140,13 +141,22 @@ public static class WebAuthn
 
         // Identify algorithm from stored COSE key
         CBORObject coseKey = CBORObject.DecodeFromBytes(input.StoredPublicKeyCose);
-        ValidatePublicKey(coseKey, input.LegacyCredentialFormat);
+        ValidatePublicKey(coseKey, input.LegacyCredentialFormat, input.ExperimentalSlhDsa);
         int alg = coseKey[CBORObject.FromObject(3)].AsInt32();
 
         switch (alg)
         {
             case CoseConstants.AlgES256:
                 ES256.Verify(input.StoredPublicKeyCose, verifyData, sigBytes);
+                break;
+            case CoseConstants.AlgRS256:
+                RS256.Verify(input.StoredPublicKeyCose, verifyData, sigBytes);
+                break;
+            case CoseConstants.AlgES384:
+                ES384.Verify(input.StoredPublicKeyCose, verifyData, sigBytes);
+                break;
+            case CoseConstants.AlgExperimentalSlhDsaSha2128s:
+                SLHDSA.Verify(input.StoredPublicKeyCose, verifyData, sigBytes);
                 break;
             case CoseConstants.AlgMLDSA65:
                 MLDSA65.Verify(input.StoredPublicKeyCose, verifyData, sigBytes, input.LegacyCredentialFormat == "open-passkey-mldsa65-v0");
@@ -173,12 +183,18 @@ public static class WebAuthn
             BackupState = (parsed.Flags & 0x10) != 0
         };
     }
-    private static void ValidateRegistrationKey(byte[] data)
+    private static void ValidateRegistrationKey(byte[] data, bool experimentalSlhDsa)
     {
         var key = CBORObject.DecodeFromBytes(data);
-        ValidatePublicKey(key, null);
+        ValidatePublicKey(key, null, experimentalSlhDsa);
         byte[] expected;
-        if (key[CBORObject.FromObject(3)].AsInt32() == -50)
+        if (key[CBORObject.FromObject(3)].AsInt32() == -257)
+            expected = Convert.FromHexString("A401030339010020").Concat(CanonicalBytes(key[CBORObject.FromObject(-1)].GetByteString())).Concat(new byte[]{0x21}).Concat(CanonicalBytes(key[CBORObject.FromObject(-2)].GetByteString())).ToArray();
+        else if (key[CBORObject.FromObject(3)].AsInt32() == -65537)
+            expected = Convert.FromHexString("A30107033A00010000205820").Concat(key[CBORObject.FromObject(-1)].GetByteString()).ToArray();
+        else if (key[CBORObject.FromObject(3)].AsInt32() == -35)
+            expected = Convert.FromHexString("A501020338222002215830").Concat(key[CBORObject.FromObject(-2)].GetByteString()).Concat(Convert.FromHexString("225830")).Concat(key[CBORObject.FromObject(-3)].GetByteString()).ToArray();
+        else if (key[CBORObject.FromObject(3)].AsInt32() == -50)
             expected = Convert.FromHexString("A3010703383120590A20").Concat(key[CBORObject.FromObject(-1)].GetByteString()).ToArray();
         else if (key[CBORObject.FromObject(3)].AsInt32() == -49)
             expected = Convert.FromHexString("A30107033830205907A0").Concat(key[CBORObject.FromObject(-1)].GetByteString()).ToArray();
@@ -188,7 +204,11 @@ public static class WebAuthn
         if (!data.SequenceEqual(expected)) throw new WebAuthnException("unsupported_cose_algorithm");
     }
 
-    internal static void ValidatePublicKey(CBORObject key, string? legacyFormat)
+    private static byte[] CanonicalBytes(byte[] value) {
+        byte[] prefix=value.Length<24 ? new byte[]{(byte)(0x40+value.Length)} : (value.Length<=255 ? new byte[]{0x58,(byte)value.Length} : new byte[]{0x59,(byte)(value.Length>>8),(byte)value.Length});
+        return prefix.Concat(value).ToArray();
+    }
+    internal static void ValidatePublicKey(CBORObject key, string? legacyFormat, bool experimentalSlhDsa = false)
     {
         int? kty = key[CBORObject.FromObject(1)]?.AsInt32();
         int? alg = key[CBORObject.FromObject(3)]?.AsInt32();
@@ -201,6 +221,20 @@ public static class WebAuthn
                 && kty == expectedKty && alg == (expectedKty == 8 ? -49 : -52)
                 && pub?.Type == CBORType.ByteString && pub.GetByteString().Length == (expectedKty == 8 ? 1952 : 2017)
                 && !key.ContainsKey(CBORObject.FromObject(-2));
+        }
+        else if (kty==3 && alg==-257) { valid=RS256.ValidKey(key); }
+        else if (experimentalSlhDsa && kty == 7 && alg == -65537)
+        {
+            valid = pub?.Type == CBORType.ByteString && pub.GetByteString().Length == 32 && !key.ContainsKey(CBORObject.FromObject(-2));
+        }
+        else if (kty == 2 && alg == -35 && pub?.Type == CBORType.Integer && pub.AsInt32() == 2)
+        {
+            var x = key[CBORObject.FromObject(-2)]; var y = key[CBORObject.FromObject(-3)];
+            valid = x?.Type == CBORType.ByteString && x.GetByteString().Length == 48 && y?.Type == CBORType.ByteString && y.GetByteString().Length == 48 && !key.ContainsKey(CBORObject.FromObject(-4));
+            if (valid) {
+                try { using var ec = ECDsa.Create(new ECParameters { Curve=ECCurve.NamedCurves.nistP384, Q=new ECPoint { X=x!.GetByteString(), Y=y!.GetByteString() } }); }
+                catch (CryptographicException) { valid = false; }
+            }
         }
         else if (kty == 7 && alg == -50)
         {

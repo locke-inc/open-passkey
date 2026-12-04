@@ -14,6 +14,7 @@
 //!     challenge_length: 32,
 //!     challenge_timeout_seconds: 300,
 //!     allow_multiple_credentials: false,
+//!     experimental_slh_dsa: false,
 //!     session: None,
 //! };
 //!
@@ -27,10 +28,13 @@ pub mod session;
 pub mod stores;
 pub mod types;
 
-use axum::{routing::{get, post}, Router};
+use axum::{
+    routing::{get, post},
+    Router,
+};
 use std::sync::Arc;
 
-use session::SessionConfig;
+pub use session::SessionConfig;
 
 pub use stores::{
     ChallengeStore, CredentialStore, MemoryChallengeStore, MemoryCredentialStore, PasskeyError,
@@ -46,6 +50,7 @@ pub struct PasskeyConfig {
     pub challenge_length: usize,
     pub challenge_timeout_seconds: u64,
     pub allow_multiple_credentials: bool,
+    pub experimental_slh_dsa: bool,
     pub session: Option<SessionConfig>,
 }
 
@@ -58,7 +63,10 @@ impl PasskeyConfig {
             return Err("origin is required".into());
         }
         if self.rp_id.contains("://") || self.rp_id.contains('/') {
-            return Err(format!("rp_id must be a bare domain (got '{}')", self.rp_id));
+            return Err(format!(
+                "rp_id must be a bare domain (got '{}')",
+                self.rp_id
+            ));
         }
         if !self.origin.starts_with("https://") && !self.origin.starts_with("http://") {
             return Err(format!(

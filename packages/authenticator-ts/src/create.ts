@@ -1,8 +1,9 @@
 import * as cborg from "cborg";
+import { slh_dsa_sha2_128s } from "@noble/post-quantum/slh-dsa.js";
 import { ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
-import { encodeES256PublicKey, encodeMLDSAPublicKey, ALG_ES256, ALG_MLDSA65, ALG_MLDSA87 } from "./cose.js";
+import { encodeES256PublicKey, encodeES384PublicKey, encodeRSAPublicKey, encodeMLDSAPublicKey, encodeSLHDSAPublicKey, ALG_ES256, ALG_ES384, ALG_RS256, ALG_MLDSA65, ALG_MLDSA87, ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S } from "./cose.js";
 import { sha256, base64urlEncode, randomBytes, concatBytes, uint32BE, uint16BE } from "./util.js";
-import type { CreateCredentialInput, CreateCredentialResult, StoredCredential } from "./types.js";
+import type { CreateCredentialInput, CreateCredentialResult, StoredCredential, CredentialAlgorithm } from "./types.js";
 import {
   authenticatorFlags,
   negotiateCreateExtensions,
@@ -20,25 +21,30 @@ export async function createCredential(input: CreateCredentialInput): Promise<Cr
   const extensions = negotiateCreateExtensions(input.extensions);
 
   // Honor the RP's preference order; never substitute an unrequested algorithm.
-  const algorithm = input.algorithms.find((alg) => alg === ALG_ES256 || alg === ALG_MLDSA65 || alg === ALG_MLDSA87) as -7 | -49 | -50 | undefined;
-  if (algorithm === undefined) throw new Error("No supported algorithm found. Supported: ML-DSA-87 (-50), ML-DSA-65 (-49), ES256 (-7).");
+  const algorithm = input.algorithms.find((alg) => alg === ALG_ES256 || alg === ALG_ES384 || alg === ALG_RS256 || alg === ALG_MLDSA65 || alg === ALG_MLDSA87 || (input.experimentalSlhDsa === true && alg === ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S)) as CredentialAlgorithm | undefined;
+  if (algorithm === undefined) throw new Error("No supported algorithm found. Supported: ML-DSA-87 (-50), ML-DSA-65 (-49), ES384 (-35), RS256 (-257), ES256 (-7); SLH requires explicit experimental opt-in.");
   let privateKeyPkcs8 = new Uint8Array(0);
   let publicKeySpki = new Uint8Array(0);
   let privateKeySeed: Uint8Array | undefined;
   let publicKeyCose: Uint8Array;
-  if (algorithm === ALG_ES256) {
+  if (algorithm === ALG_ES256 || algorithm === ALG_ES384 || algorithm === ALG_RS256) {
     const keyPair = await globalThis.crypto.subtle.generateKey(
-      { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"],
+      algorithm === ALG_RS256
+        ? { name: "RSASSA-PKCS1-v1_5", modulusLength: 4096, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }
+        : { name: "ECDSA", namedCurve: algorithm === ALG_ES384 ? "P-384" : "P-256" },
+      true, ["sign", "verify"],
     );
     privateKeyPkcs8 = new Uint8Array(await globalThis.crypto.subtle.exportKey("pkcs8", keyPair.privateKey));
     publicKeySpki = new Uint8Array(await globalThis.crypto.subtle.exportKey("spki", keyPair.publicKey));
     const jwk = await globalThis.crypto.subtle.exportKey("jwk", keyPair.publicKey);
-    publicKeyCose = encodeES256PublicKey(base64urlDecodeRaw(jwk.x!), base64urlDecodeRaw(jwk.y!));
+    publicKeyCose = algorithm === ALG_RS256 ? encodeRSAPublicKey(base64urlDecodeRaw(jwk.n!), base64urlDecodeRaw(jwk.e!))
+      : algorithm === ALG_ES384 ? encodeES384PublicKey(base64urlDecodeRaw(jwk.x!), base64urlDecodeRaw(jwk.y!))
+      : encodeES256PublicKey(base64urlDecodeRaw(jwk.x!), base64urlDecodeRaw(jwk.y!));
   } else {
-    privateKeySeed = randomBytes(32);
-    const implementation = algorithm === ALG_MLDSA87 ? ml_dsa87 : ml_dsa65;
+    privateKeySeed = randomBytes(algorithm === ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S ? 48 : 32);
+    const implementation = algorithm === ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S ? slh_dsa_sha2_128s : algorithm === ALG_MLDSA87 ? ml_dsa87 : ml_dsa65;
     const { publicKey, secretKey } = implementation.keygen(privateKeySeed);
-    try { publicKeyCose = encodeMLDSAPublicKey(algorithm, publicKey); }
+    try { publicKeyCose = algorithm === ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S ? encodeSLHDSAPublicKey(publicKey) : encodeMLDSAPublicKey(algorithm, publicKey); }
     finally { secretKey.fill(0); }
   }
 

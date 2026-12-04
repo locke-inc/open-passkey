@@ -137,3 +137,7 @@ New registrations offer ML-DSA-87 (`-50`), ML-DSA-65 (`-49`), then ES256 (`-7`).
 ### Backup flags in credential stores
 
 Persist `StoredCredential.BackupEligible` and `BackupState` as nullable booleans. Registration records verified BE/BS flags. Authentication rejects a changed BE when enrollment BE is known and updates the verified BS state only after successful verification. A historical nil BE remains unknown; do not backfill it from a request or COSE algorithm. This policy currently belongs to the Go HTTP binding; other bindings require their own persistence integration.
+
+## Algorithm policy
+
+ML-DSA-87 is preferred, followed by ES384, RSA, and ES256 last. RSA-2048 credentials remain supported; the software authenticator generates RSA-4096. Private-use SLH-DSA-SHA2-128s is disabled by default and requires trusted producer/verifier opt-in. See [algorithm policy](../../docs/ALGORITHM_POLICY.md) for exact configuration names, formats and identifier status.

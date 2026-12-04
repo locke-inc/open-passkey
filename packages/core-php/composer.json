@@ -14,7 +14,7 @@
         "phpunit/phpunit": "^10.0 || ^11.0"
     },
     "suggest": {
-        "ext-ffi": "Required for ML-DSA-65 and ML-DSA-87 (post-quantum) signature verification via liboqs"
+        "ext-ffi": "Required for ML-DSA-65/87 and experimental pure SLH-DSA verification via liboqs 0.16.0"
     },
     "autoload": {
         "psr-4": {

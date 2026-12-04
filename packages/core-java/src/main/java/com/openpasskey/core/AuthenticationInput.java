@@ -18,6 +18,7 @@ public class AuthenticationInput {
     private final String signature;
     private String legacyCredentialFormat;
     private final boolean requireUserVerification;
+    private boolean experimentalSlhDsa;
 
     public AuthenticationInput(String rpId, String expectedChallenge, String expectedOrigin,
                                String storedPublicKeyCose, int storedSignCount,
@@ -68,4 +69,7 @@ public class AuthenticationInput {
     public String getAuthenticatorData() { return authenticatorData; }
     public String getSignature() { return signature; }
     public boolean isRequireUserVerification() { return requireUserVerification; }
+    /** Trusted server configuration, never copied from ceremony JSON. */
+    public AuthenticationInput withExperimentalSlhDsa(boolean enabled) { this.experimentalSlhDsa = enabled; return this; }
+    public boolean isExperimentalSlhDsa() { return experimentalSlhDsa; }
 }

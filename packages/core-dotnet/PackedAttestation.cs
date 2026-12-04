@@ -17,13 +17,14 @@ internal static class PackedAttestation
         int kty = coseKey[CBORObject.FromObject(1)].AsInt32();
         int alg = coseKey[CBORObject.FromObject(3)].AsInt32();
 
-        if (kty != CoseConstants.KtyEC2 || alg != CoseConstants.AlgES256)
-            throw new WebAuthnException("unsupported_cose_algorithm");
+        switch(alg) {
+            case CoseConstants.AlgES256: ES256.Verify(coseKeyBytes,verifyData,sig); break;
+            case CoseConstants.AlgES384: ES384.Verify(coseKeyBytes,verifyData,sig); break;
+            case CoseConstants.AlgRS256: RS256.Verify(coseKeyBytes,verifyData,sig); break;
+            case CoseConstants.AlgExperimentalSlhDsaSha2128s: SLHDSA.Verify(coseKeyBytes,verifyData,sig); break;
+            default: throw new WebAuthnException("unsupported_cose_algorithm");
+        }
 
-        byte[] x = coseKey[CBORObject.FromObject(-2)].GetByteString();
-        byte[] y = coseKey[CBORObject.FromObject(-3)].GetByteString();
-
-        ES256.VerifyWithXY(x, y, verifyData, sig);
     }
 
     public static void VerifyFullAttestation(int alg, byte[] sig, byte[] x5cDer, byte[] authData, byte[] clientDataHash)

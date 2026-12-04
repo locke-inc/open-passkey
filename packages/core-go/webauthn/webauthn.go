@@ -7,8 +7,11 @@
 //
 // Supported algorithms:
 //   - ES256 (ECDSA P-256, COSE alg -7) — classical, widely supported
+//   - ES384 (ECDSA P-384, COSE alg -35) — classical
+//   - RS256 (RSA PKCS#1 v1.5, COSE alg -257) — classical, 2048-8192-bit public keys
 //   - ML-DSA-65 (FIPS 204 / Dilithium3, COSE alg -49) — post-quantum
 //   - ML-DSA-87 (FIPS 204, COSE alg -50) — post-quantum
+//   - Private-use SLH-DSA-SHA2-128s (-65537) — explicit experimental opt-in only
 //
 // Legacy Open Passkey composite verification requires explicit stored provenance.
 // Its historical -52 identifier conflicts with IANA ESP512; it is not a standard composite.
@@ -16,8 +19,10 @@ package webauthn
 
 import (
 	"bytes"
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/rsa"
 	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -35,6 +40,7 @@ import (
 
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
+	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/fxamacker/cbor/v2"
 )
 
@@ -47,15 +53,20 @@ var cborCTAP2EncMode, _ = cbor.CTAP2EncOptions().EncMode()
 
 // COSE algorithm identifiers.
 const (
-	AlgES256                 = -7  // ECDSA w/ SHA-256 on P-256
-	AlgMLDSA65               = -49 // ML-DSA-65 (Dilithium3, FIPS 204)
-	AlgMLDSA87               = -50 // ML-DSA-87 (FIPS 204)
-	AlgCompositeMLDSA65ES256 = -52 // Deprecated: legacy Open Passkey format only; IANA -52 is ESP512.
+	AlgES256 = -7   // ECDSA w/ SHA-256 on P-256
+	AlgES384 = -35  // ECDSA w/ SHA-384 on P-384 (WebAuthn profile)
+	AlgRS256 = -257 // RSA PKCS#1 v1.5 w/ SHA-256; 2048-8192-bit credentials only.
+	// AlgExperimentalSLHDSASHA2128s is a private-use, opt-in profile, NOT an IANA assignment.
+	AlgExperimentalSLHDSASHA2128s = -65537
+	AlgMLDSA65                    = -49 // ML-DSA-65 (Dilithium3, FIPS 204)
+	AlgMLDSA87                    = -50 // ML-DSA-87 (FIPS 204)
+	AlgCompositeMLDSA65ES256      = -52 // Deprecated: legacy Open Passkey format only; IANA -52 is ESP512.
 )
 
 // COSE key type identifiers.
 const (
 	KtyEC2       = 2 // Elliptic Curve (two coordinates)
+	KtyRSA       = 3 // RSA modulus and public exponent.
 	KtyMLDSA     = 7 // AKP (RFC 9964).
 	KtyComposite = 9 // Deprecated: unregistered legacy Open Passkey key type.
 )
@@ -93,6 +104,9 @@ var (
 // --- Public input/output types ---
 
 type RegistrationInput struct {
+	// ExperimentalSLHDSA opts into private-use -65537 for SLH-DSA-SHA2-128s.
+	// This trusted policy must not be populated from a ceremony request.
+	ExperimentalSLHDSA      bool
 	RPID                    string
 	ExpectedChallenge       string // base64url-encoded
 	ExpectedOrigin          string
@@ -115,6 +129,7 @@ type RegistrationResult struct {
 }
 
 type AuthenticationInput struct {
+	ExperimentalSLHDSA      bool                   // Trusted opt-in to private-use SLH-DSA-SHA2-128s.
 	LegacyCredentialFormat  LegacyCredentialFormat // Explicit provenance for an existing legacy credential.
 	RPID                    string
 	ExpectedChallenge       string // base64url-encoded
@@ -632,13 +647,17 @@ func decodeAndroidKeyAttStmt(raw cbor.RawMessage) (*attestationStatement, error)
 }
 
 // verifyPackedAttestation verifies a packed attestation statement per WebAuthn §8.2.
-func verifyPackedAttestation(att *decodedAttestation, clientDataJSONRaw, credentialKey []byte) error {
+func verifyPackedAttestation(att *decodedAttestation, clientDataJSONRaw, credentialKey []byte, experimentalSLHDSA ...bool) error {
 	if att.AttStmt.X5C != nil {
 		// Full attestation: verify with x5c[0] certificate
 		return verifyPackedFullAttestation(att.AttStmt, att.AuthData, clientDataJSONRaw, credentialKey)
 	}
 	// Self-attestation: verify with credential public key
-	return verifySignature(credentialKey, att.AuthData, clientDataJSONRaw, att.AttStmt.Sig)
+	algorithm, err := identifyCOSEAlgorithm(credentialKey)
+	if err != nil || algorithm != att.AttStmt.Alg {
+		return ErrUnsupportedAlg
+	}
+	return verifySignatureWithFormat(credentialKey, att.AuthData, clientDataJSONRaw, att.AttStmt.Sig, "", experimentalSLHDSA...)
 }
 
 func verifyPackedFullAttestation(stmt *attestationStatement, authData, clientDataJSONRaw, credentialKey []byte) error {
@@ -1156,11 +1175,19 @@ func identifyCOSEAlgorithm(data []byte) (int, error) {
 }
 
 func decodeES256PublicKey(data []byte) (*ecdsa.PublicKey, error) {
+	return decodeECPublicKey(data, AlgES256, 1, elliptic.P256(), 32)
+}
+
+func decodeES384PublicKey(data []byte) (*ecdsa.PublicKey, error) {
+	return decodeECPublicKey(data, AlgES384, 2, elliptic.P384(), 48)
+}
+
+func decodeECPublicKey(data []byte, algorithm, curveID int, curve elliptic.Curve, coordinateSize int) (*ecdsa.PublicKey, error) {
 	var key coseEC2Key
 	if err := cborDecMode.Unmarshal(data, &key); err != nil {
-		return nil, fmt.Errorf("CBOR decoding COSE EC2 key: %w", err)
+		return nil, fmt.Errorf("%w: CBOR decoding COSE EC2 key: %v", ErrUnsupportedAlg, err)
 	}
-	if key.Kty != KtyEC2 || key.Alg != AlgES256 || key.Crv != 1 {
+	if key.Kty != KtyEC2 || key.Alg != algorithm || key.Crv != curveID {
 		return nil, ErrUnsupportedAlg
 	}
 	var fields map[int]cbor.RawMessage
@@ -1170,17 +1197,61 @@ func decodeES256PublicKey(data []byte) (*ecdsa.PublicKey, error) {
 	if _, private := fields[-4]; private {
 		return nil, ErrUnsupportedAlg
 	}
-	if len(key.X) != 32 || len(key.Y) != 32 {
-		return nil, fmt.Errorf("invalid EC2 key coordinate length")
+	if len(key.X) != coordinateSize || len(key.Y) != coordinateSize {
+		return nil, ErrUnsupportedAlg
 	}
-	if !elliptic.P256().IsOnCurve(new(big.Int).SetBytes(key.X), new(big.Int).SetBytes(key.Y)) {
+	if !curve.IsOnCurve(new(big.Int).SetBytes(key.X), new(big.Int).SetBytes(key.Y)) {
 		return nil, ErrUnsupportedAlg
 	}
 	return &ecdsa.PublicKey{
-		Curve: elliptic.P256(),
+		Curve: curve,
 		X:     new(big.Int).SetBytes(key.X),
 		Y:     new(big.Int).SetBytes(key.Y),
 	}, nil
+}
+
+// RSA public integers are minimal unsigned byte strings; private parameters are forbidden.
+func decodeRS256PublicKey(data []byte) (*rsa.PublicKey, error) {
+	var fields map[int]cbor.RawMessage
+	if err := cborDecMode.Unmarshal(data, &fields); err != nil {
+		return nil, ErrUnsupportedAlg
+	}
+	var kty, alg int
+	var modulus, exponent []byte
+	if cborDecMode.Unmarshal(fields[1], &kty) != nil || cborDecMode.Unmarshal(fields[3], &alg) != nil ||
+		cborDecMode.Unmarshal(fields[-1], &modulus) != nil || cborDecMode.Unmarshal(fields[-2], &exponent) != nil ||
+		kty != KtyRSA || alg != AlgRS256 || len(modulus) < 256 || len(modulus) > 1024 ||
+		len(exponent) == 0 || len(exponent) > 4 || modulus[0] == 0 || exponent[0] == 0 || modulus[len(modulus)-1]&1 == 0 {
+		return nil, ErrUnsupportedAlg
+	}
+	for label := range fields {
+		if label <= -3 {
+			return nil, ErrUnsupportedAlg
+		}
+	}
+	n := new(big.Int).SetBytes(modulus)
+	e := new(big.Int).SetBytes(exponent).Uint64()
+	if n.BitLen() < 2048 || n.BitLen() > 8192 || e < 3 || e > 1<<31-1 || e&1 == 0 {
+		return nil, ErrUnsupportedAlg
+	}
+	return &rsa.PublicKey{N: n, E: int(e)}, nil
+}
+
+func decodeExperimentalSLHDSAPublicKey(data []byte) (*slhdsa.PublicKey, error) {
+	var key coseMLDSAKey
+	var fields map[int]cbor.RawMessage
+	if cborDecMode.Unmarshal(data, &key) != nil || cborDecMode.Unmarshal(data, &fields) != nil ||
+		key.Kty != KtyMLDSA || key.Alg != AlgExperimentalSLHDSASHA2128s || len(key.Pub) != 32 {
+		return nil, ErrUnsupportedAlg
+	}
+	if _, private := fields[-2]; private {
+		return nil, ErrUnsupportedAlg
+	}
+	publicKey := &slhdsa.PublicKey{ID: slhdsa.SHA2_128s}
+	if publicKey.UnmarshalBinary(key.Pub) != nil {
+		return nil, ErrUnsupportedAlg
+	}
+	return publicKey, nil
 }
 
 func decodeMLDSA65PublicKey(data []byte) (*mldsa65.PublicKey, error) {
@@ -1321,6 +1392,36 @@ func verifySignatureES256(pubKey *ecdsa.PublicKey, authData, clientDataJSON, sig
 	return nil
 }
 
+func verifySignatureES384(pubKey *ecdsa.PublicKey, authData, clientDataJSON, signatureBytes []byte) error {
+	clientDataHash := sha256.Sum256(clientDataJSON)
+	message := append(append([]byte{}, authData...), clientDataHash[:]...)
+	digest := sha512.Sum384(message)
+	if !ecdsa.VerifyASN1(pubKey, digest[:], signatureBytes) {
+		return ErrSignatureInvalid
+	}
+	return nil
+}
+
+func verifySignatureRS256(pubKey *rsa.PublicKey, authData, clientDataJSON, signatureBytes []byte) error {
+	clientDataHash := sha256.Sum256(clientDataJSON)
+	message := append(append([]byte{}, authData...), clientDataHash[:]...)
+	digest := sha256.Sum256(message)
+	if rsa.VerifyPKCS1v15(pubKey, crypto.SHA256, digest[:], signatureBytes) != nil {
+		return ErrSignatureInvalid
+	}
+	return nil
+}
+
+func verifySignatureExperimentalSLHDSA(pubKey *slhdsa.PublicKey, authData, clientDataJSON, signatureBytes []byte) error {
+	clientDataHash := sha256.Sum256(clientDataJSON)
+	message := append(append([]byte{}, authData...), clientDataHash[:]...)
+	// Pure FIPS 205 includes the mode/context framing; do not use legacy SPHINCS+.
+	if len(signatureBytes) != 7856 || !slhdsa.Verify(pubKey, slhdsa.NewMessage(message), signatureBytes, nil) {
+		return ErrSignatureInvalid
+	}
+	return nil
+}
+
 func verifySignatureMLDSA65(pubKey *mldsa65.PublicKey, authData, clientDataJSON, signatureBytes []byte) error {
 	clientDataHash := sha256.Sum256(clientDataJSON)
 	verifyData := append(authData, clientDataHash[:]...)
@@ -1372,8 +1473,8 @@ func verifySignature(coseKeyData, authData, clientDataJSON, signatureBytes []byt
 	return verifySignatureWithFormat(coseKeyData, authData, clientDataJSON, signatureBytes, "")
 }
 
-func verifySignatureWithFormat(coseKeyData, authData, clientDataJSON, signatureBytes []byte, format LegacyCredentialFormat) error {
-	if err := validateCredentialPublicKey(coseKeyData, format); err != nil {
+func verifySignatureWithFormat(coseKeyData, authData, clientDataJSON, signatureBytes []byte, format LegacyCredentialFormat, experimentalSLHDSA ...bool) error {
+	if err := validateCredentialPublicKey(coseKeyData, format, experimentalSLHDSA...); err != nil {
 		return err
 	}
 	alg, err := identifyCOSEAlgorithm(coseKeyData)
@@ -1382,6 +1483,24 @@ func verifySignatureWithFormat(coseKeyData, authData, clientDataJSON, signatureB
 	}
 
 	switch alg {
+	case AlgES384:
+		pubKey, err := decodeES384PublicKey(coseKeyData)
+		if err != nil {
+			return err
+		}
+		return verifySignatureES384(pubKey, authData, clientDataJSON, signatureBytes)
+	case AlgRS256:
+		pubKey, err := decodeRS256PublicKey(coseKeyData)
+		if err != nil {
+			return err
+		}
+		return verifySignatureRS256(pubKey, authData, clientDataJSON, signatureBytes)
+	case AlgExperimentalSLHDSASHA2128s:
+		pubKey, err := decodeExperimentalSLHDSAPublicKey(coseKeyData)
+		if err != nil {
+			return err
+		}
+		return verifySignatureExperimentalSLHDSA(pubKey, authData, clientDataJSON, signatureBytes)
 	case AlgES256:
 		pubKey, err := decodeES256PublicKey(coseKeyData)
 		if err != nil {
@@ -1416,8 +1535,8 @@ func verifySignatureWithFormat(coseKeyData, authData, clientDataJSON, signatureB
 }
 
 // validateCredentialPublicKey binds the full key shape to a supported format.
-// Registration always uses standards-only policy, including fmt=none.
-func validateCredentialPublicKey(data []byte, format LegacyCredentialFormat) error {
+// Private-use SLH requires trusted experimental opt-in, including fmt=none.
+func validateCredentialPublicKey(data []byte, format LegacyCredentialFormat, experimentalSLHDSA ...bool) error {
 	var h coseKeyHeader
 	if err := cborDecMode.Unmarshal(data, &h); err != nil {
 		return ErrUnsupportedAlg
@@ -1425,6 +1544,18 @@ func validateCredentialPublicKey(data []byte, format LegacyCredentialFormat) err
 	switch format {
 	case "":
 		switch h.Alg {
+		case AlgES384:
+			_, err := decodeES384PublicKey(data)
+			return err
+		case AlgRS256:
+			_, err := decodeRS256PublicKey(data)
+			return err
+		case AlgExperimentalSLHDSASHA2128s:
+			if len(experimentalSLHDSA) == 0 || !experimentalSLHDSA[0] {
+				return ErrUnsupportedAlg
+			}
+			_, err := decodeExperimentalSLHDSAPublicKey(data)
+			return err
 		case AlgES256:
 			_, err := decodeES256PublicKey(data)
 			return err
@@ -1447,8 +1578,8 @@ func validateCredentialPublicKey(data []byte, format LegacyCredentialFormat) err
 
 // WebAuthn §6.5.1 requires only required key fields and CTAP2 canonical CBOR.
 // Apply this at registration; stored authentication bytes retain their encoding.
-func validateRegistrationPublicKey(data []byte) error {
-	if err := validateCredentialPublicKey(data, ""); err != nil {
+func validateRegistrationPublicKey(data []byte, experimentalSLHDSA ...bool) error {
+	if err := validateCredentialPublicKey(data, "", experimentalSLHDSA...); err != nil {
 		return err
 	}
 	var fields map[int]any
@@ -1460,8 +1591,10 @@ func validateRegistrationPublicKey(data []byte) error {
 	if err := cborDecMode.Unmarshal(data, &header); err != nil {
 		return ErrUnsupportedAlg
 	}
-	if header.Alg == AlgES256 {
+	if header.Alg == AlgES256 || header.Alg == AlgES384 {
 		required = []int{1, 3, -1, -2, -3}
+	} else if header.Alg == AlgRS256 {
+		required = []int{1, 3, -1, -2}
 	}
 	if len(fields) != len(required) {
 		return ErrUnsupportedAlg
@@ -1512,7 +1645,7 @@ func VerifyRegistration(input RegistrationInput) (*RegistrationResult, error) {
 		return nil, ErrInvalidBackupState
 	}
 
-	if err := validateRegistrationPublicKey(pad.CredentialKey); err != nil {
+	if err := validateRegistrationPublicKey(pad.CredentialKey, input.ExperimentalSLHDSA); err != nil {
 		return nil, err
 	}
 
@@ -1521,7 +1654,7 @@ func VerifyRegistration(input RegistrationInput) (*RegistrationResult, error) {
 	// x5c[0]; no chain-to-root validation.
 	switch att.Fmt {
 	case "packed":
-		if err := verifyPackedAttestation(att, clientDataJSONRaw, pad.CredentialKey); err != nil {
+		if err := verifyPackedAttestation(att, clientDataJSONRaw, pad.CredentialKey, input.ExperimentalSLHDSA); err != nil {
 			return nil, err
 		}
 	case "tpm":
@@ -1587,7 +1720,7 @@ func VerifyAuthentication(input AuthenticationInput) (*AuthenticationResult, err
 		return nil, fmt.Errorf("decoding signature: %w", err)
 	}
 
-	if err := verifySignatureWithFormat(input.StoredPublicKeyCOSE, authDataRaw, clientDataJSONRaw, sigBytes, input.LegacyCredentialFormat); err != nil {
+	if err := verifySignatureWithFormat(input.StoredPublicKeyCOSE, authDataRaw, clientDataJSONRaw, sigBytes, input.LegacyCredentialFormat, input.ExperimentalSLHDSA); err != nil {
 		return nil, err
 	}
 

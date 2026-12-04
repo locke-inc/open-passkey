@@ -21,9 +21,20 @@ def verify_packed_self_attestation(
     auth_data_raw: bytes,
     client_data_json_raw: bytes,
     sig_bytes: bytes,
+    experimental_slh_dsa: bool = False,
 ) -> None:
     """Verify packed self-attestation (no x5c): signature over authData || SHA256(clientDataJSON)."""
     raw = cbor2.loads(cose_key_bytes)
+    if raw.get(3) in (-257, -65537):
+        from .key_policy import validate_public_key
+        validate_public_key(cose_key_bytes, experimental_slh_dsa=experimental_slh_dsa)
+        from .rs256 import verify_rs256_signature
+        from .slhdsa import verify_slhdsa_signature
+        verifier = verify_rs256_signature if raw[3] == -257 else verify_slhdsa_signature
+        return verifier(cose_key_bytes, auth_data_raw, hashlib.sha256(client_data_json_raw).digest(), sig_bytes)
+    if raw.get(3) == -35:
+        from .es384 import verify_es384_signature
+        return verify_es384_signature(cose_key_bytes, auth_data_raw, hashlib.sha256(client_data_json_raw).digest(), sig_bytes)
     kty = raw.get(1)
     alg = raw.get(3)
 

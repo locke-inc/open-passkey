@@ -10,6 +10,10 @@ const KTY_EC2 = 2;
 const CRV_P256 = 1;
 
 export const ALG_ES256 = -7;
+export const ALG_ES384 = -35;
+export const ALG_RS256 = -257;
+/** Private-use experimental profile, not an assigned COSE algorithm. */
+export const ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S = -65537;
 export const ALG_MLDSA65 = -49;
 export const ALG_MLDSA87 = -50;
 
@@ -32,4 +36,20 @@ export function encodeES256PublicKey(x: Uint8Array, y: Uint8Array): Uint8Array {
   map.set(COSE_X, x);
   map.set(COSE_Y, y);
   return cborg.encode(map);
+}
+
+export function encodeES384PublicKey(x: Uint8Array, y: Uint8Array): Uint8Array {
+  if (x.length !== 48 || y.length !== 48) throw new Error("Invalid P-384 coordinate length");
+  return cborg.encode(new Map<number, number | Uint8Array>([[1, 2], [3, ALG_ES384], [-1, 2], [-2, x], [-3, y]]));
+}
+
+export function encodeRSAPublicKey(n: Uint8Array, e: Uint8Array): Uint8Array {
+  if (!n.length || n[0] === 0 || !e.length || e[0] === 0) throw new Error("Invalid RSA public parameters");
+  return cborg.encode(new Map<number, number | Uint8Array>([[1, 3], [3, ALG_RS256], [-1, n], [-2, e]]));
+}
+
+/** AKP representation for the private experimental SHA2-128s profile only. */
+export function encodeSLHDSAPublicKey(publicKey: Uint8Array): Uint8Array {
+  if (publicKey.length !== 32) throw new Error("Invalid SLH-DSA-SHA2-128s public key length");
+  return cborg.encode(new Map<number, number | Uint8Array>([[1, 7], [3, ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S], [-1, publicKey]]));
 }

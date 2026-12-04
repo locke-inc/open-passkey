@@ -13,6 +13,10 @@ public final class CoseConstants {
 
     // Algorithms
     public static final int ALG_ES256 = -7;
+    public static final int ALG_ES384 = -35;
+    public static final int ALG_RS256 = -257;
+    // Private-use profile; not an IANA assignment.
+    public static final int ALG_EXPERIMENTAL_SLHDSA_SHA2_128S = -65537;
     public static final int ALG_MLDSA65 = -49;
     public static final int ALG_MLDSA87 = -50;
     public static final int ALG_COMPOSITE_MLDSA65_ES256 = -52;

@@ -23,10 +23,12 @@ open-passkey-core = "0.1.3"
 use open_passkey_core::{verify_registration, RegistrationInput};
 
 let input = RegistrationInput {
+    experimental_slh_dsa: false,
     attestation_object: attestation_object_b64url,
     client_data_json: client_data_json_b64url,
     expected_challenge: challenge_b64url,
     expected_origin: "https://example.com".into(),
+    additional_origins: None,
     rp_id: "example.com".into(),
     require_user_verification: true,
 };
@@ -41,14 +43,17 @@ let result = verify_registration(input)?;
 use open_passkey_core::{verify_authentication, AuthenticationInput};
 
 let input = AuthenticationInput {
+    experimental_slh_dsa: false,
     authenticator_data: auth_data_b64url,
     client_data_json: client_data_json_b64url,
     signature: signature_b64url,
     expected_challenge: challenge_b64url,
     expected_origin: "https://example.com".into(),
+    additional_origins: None,
     rp_id: "example.com".into(),
     stored_public_key_cose: stored_key_b64url,
     stored_sign_count: 0,
+    legacy_credential_format: None,
     require_user_verification: true,
 };
 
@@ -76,9 +81,18 @@ match verify_registration(input) {
 | Algorithm | COSE alg | Notes |
 |-----------|----------|-------|
 | ES256 (ECDSA P-256) | -7 | Classical, all browsers |
+| ES384 (ECDSA P-384) | -35 | Classical, SHA-384, DER signatures |
+| RS256 | -257 | Classical RSA PKCS#1 v1.5/SHA-256, 2048–8192-bit public keys |
 | ML-DSA-87 | -50 | Post-quantum (FIPS 204), AKP `kty=7` |
 | ML-DSA-65 | -49 | Post-quantum, FIPS 204 |
+| Experimental SLH-DSA-SHA2-128s | private-use -65537 | Pure FIPS 205, empty context; not an IANA assignment |
 | ML-DSA-65-ES256 | -52 | Legacy private format; explicit stored provenance required |
+
+Set `experimental_slh_dsa` only from trusted server configuration on registration
+and authentication inputs to accept the private SLH profile. It is disabled by
+default in server bindings; no browser or external-provider interoperability is
+implied. SLH uses a 32-byte public key and a 7856-byte signature. RSA-2048 remains
+accepted for compatibility; new software credentials should use RSA-4096.
 
 ## Attestation Formats
 

@@ -19,6 +19,7 @@ class PasskeyConfig
         public readonly float $challengeTimeoutSeconds = 300.0,
         public readonly bool $allowMultipleCredentials = false,
         public readonly ?SessionConfig $session = null,
+        public readonly bool $experimentalSlhDsa = false,
     ) {
         if (str_contains($rpId, '://') || str_contains($rpId, '/')) {
             throw new \InvalidArgumentException('rpId must be a bare domain (no scheme or path)');

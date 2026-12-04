@@ -101,3 +101,9 @@ MIT
 ## Algorithm migration
 
 New registration uses RFC 9964 ML-DSA-65 (`alg=-49`, AKP `kty=7`, raw public key at `-1`) or ES256. Historical Open Passkey `kty=8` ML-DSA and `kty=9`/`-52` composite encodings are nonstandard and require explicit trusted per-credential provenance for authentication. IANA `-52` is classical ESP512. Do not relabel original key bytes. See [the migration guide](../../docs/ALGORITHM_MIGRATION.md) for inventory and re-enrollment.
+
+## Extended algorithm policy
+
+ES384 (P-384), RS256 (RSA-2048 compatibility through RSA-8192), and experimental SLH-DSA-SHA2-128s verification are supported alongside ML-DSA-87/65 and ES256. SLH uses private `-65537` and requires trusted opt-in for registration and authentication; no standard COSE assignment exists yet. See [algorithm policy](../../docs/ALGORITHM_POLICY.md).
+
+Pure SLH verification requires liboqs 0.16.0 with `SLH_DSA_PURE_SHA2_128S`; older SPHINCS+ backends are not accepted. Python additionally requires liboqs-python >=0.16.0.2.

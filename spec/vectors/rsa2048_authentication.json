@@ -1,0 +1,271 @@
+{
+  "description": "Independent rsa2048 WebAuthn authentication fixtures.",
+  "provenance": {
+    "implementation": "Node.js native crypto",
+    "publicTestPrivateKey": "tools/fixtures/rsa2048-public-test-private-key.pem",
+    "warning": "Public deterministic test seed; never use in production.",
+    "profile": "WebAuthn RS256 (-257), 2048-bit modulus, SHA-256, strict PKCS#1 v1.5 signature; public fixture private key."
+  },
+  "vectors": [
+    {
+      "name": "valid_rsa2048_authentication",
+      "description": "Independent Noble rsa2048 signature over the WebAuthn message.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMjA0OC1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "storedPublicKeyCose": "pAEDAzkBACBZAQCwkqlarBob3S1rQNE5BrJxBopPp16xHZLl9IL0F9FX4H_jmyP4iey10ddqco76vxfUqJWxZ_hHhL-aZRGPCsJMixfBGt64vvDouiqKMTG0sv0SsvOjVvnHSMgVpe8KzunIFBWtXxppn9F2BEQZ-_ID3yIFqp4PPB_wj17VgF4PACKs2d_9yAKmDzjHlAHsMCpW8w9-ak5KU24lGYjY4q4fc_8X5s1o4RfzQZj6GD4Cj6pzAccjb1J4pcvXgchXfSgBUNhr--cub3fWxu5A20N56Gen7jG_QnIqaQePxyjK6vDjQ6iEmuSxmNKskPwQqzxKrI-vGzdHQGVh7f-GdbOlIUMBAAE",
+        "storedSignCount": 0,
+        "credential": {
+          "id": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcFAAAAAQ",
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiY25OaE1qQTBPQzFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "signature": "iUkwB6aKg1FKZRbQ79JftehSc9r9yWWzft2QOCRigpV1-frEHtphEYj6P_VFvo5B371SjxWJhmeVWooSKCZWnDLfa4TTR45Y7crcmmIo1xctItC6h7yt5HzRIM_UYh5kZmQ5TzSSVXzt2lcVWuCf8caBdxMordMDeVyDqxNIX8YjgtD25Ahj2BHMkrgLx34zYoNlUPpHnGv5fjoWPW0kOXodJYPRDL1Wvh7jFPcfTUbkCzL_NcjBri-OOYYGs64tCR3AwBDl4POyWHl6EllFF3nGqPU90c1zCfmakiPbNtx99HoYL-GmcNxa4mSd8SDi_E6KKM_5IjP6wSlCam83IQ"
+          }
+        }
+      },
+      "expected": {
+        "success": true,
+        "signCount": 1
+      }
+    },
+    {
+      "name": "reject_rsa2048_modified_signature",
+      "description": "Reject modified signature.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMjA0OC1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "storedPublicKeyCose": "pAEDAzkBACBZAQCwkqlarBob3S1rQNE5BrJxBopPp16xHZLl9IL0F9FX4H_jmyP4iey10ddqco76vxfUqJWxZ_hHhL-aZRGPCsJMixfBGt64vvDouiqKMTG0sv0SsvOjVvnHSMgVpe8KzunIFBWtXxppn9F2BEQZ-_ID3yIFqp4PPB_wj17VgF4PACKs2d_9yAKmDzjHlAHsMCpW8w9-ak5KU24lGYjY4q4fc_8X5s1o4RfzQZj6GD4Cj6pzAccjb1J4pcvXgchXfSgBUNhr--cub3fWxu5A20N56Gen7jG_QnIqaQePxyjK6vDjQ6iEmuSxmNKskPwQqzxKrI-vGzdHQGVh7f-GdbOlIUMBAAE",
+        "storedSignCount": 0,
+        "credential": {
+          "id": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcFAAAAAQ",
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiY25OaE1qQTBPQzFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "signature": "iEkwB6aKg1FKZRbQ79JftehSc9r9yWWzft2QOCRigpV1-frEHtphEYj6P_VFvo5B371SjxWJhmeVWooSKCZWnDLfa4TTR45Y7crcmmIo1xctItC6h7yt5HzRIM_UYh5kZmQ5TzSSVXzt2lcVWuCf8caBdxMordMDeVyDqxNIX8YjgtD25Ahj2BHMkrgLx34zYoNlUPpHnGv5fjoWPW0kOXodJYPRDL1Wvh7jFPcfTUbkCzL_NcjBri-OOYYGs64tCR3AwBDl4POyWHl6EllFF3nGqPU90c1zCfmakiPbNtx99HoYL-GmcNxa4mSd8SDi_E6KKM_5IjP6wSlCam83IQ"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "signature_invalid"
+      }
+    },
+    {
+      "name": "reject_rsa2048_truncated_signature",
+      "description": "Reject truncated signature.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMjA0OC1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "storedPublicKeyCose": "pAEDAzkBACBZAQCwkqlarBob3S1rQNE5BrJxBopPp16xHZLl9IL0F9FX4H_jmyP4iey10ddqco76vxfUqJWxZ_hHhL-aZRGPCsJMixfBGt64vvDouiqKMTG0sv0SsvOjVvnHSMgVpe8KzunIFBWtXxppn9F2BEQZ-_ID3yIFqp4PPB_wj17VgF4PACKs2d_9yAKmDzjHlAHsMCpW8w9-ak5KU24lGYjY4q4fc_8X5s1o4RfzQZj6GD4Cj6pzAccjb1J4pcvXgchXfSgBUNhr--cub3fWxu5A20N56Gen7jG_QnIqaQePxyjK6vDjQ6iEmuSxmNKskPwQqzxKrI-vGzdHQGVh7f-GdbOlIUMBAAE",
+        "storedSignCount": 0,
+        "credential": {
+          "id": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcFAAAAAQ",
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiY25OaE1qQTBPQzFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "signature": "iUkwB6aKg1FKZRbQ79JftehSc9r9yWWzft2QOCRigpV1-frEHtphEYj6P_VFvo5B371SjxWJhmeVWooSKCZWnDLfa4TTR45Y7crcmmIo1xctItC6h7yt5HzRIM_UYh5kZmQ5TzSSVXzt2lcVWuCf8caBdxMordMDeVyDqxNIX8YjgtD25Ahj2BHMkrgLx34zYoNlUPpHnGv5fjoWPW0kOXodJYPRDL1Wvh7jFPcfTUbkCzL_NcjBri-OOYYGs64tCR3AwBDl4POyWHl6EllFF3nGqPU90c1zCfmakiPbNtx99HoYL-GmcNxa4mSd8SDi_E6KKM_5IjP6wSlCam83"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "signature_invalid"
+      }
+    },
+    {
+      "name": "reject_rsa2048_oversized_signature",
+      "description": "Reject oversized signature.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMjA0OC1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "storedPublicKeyCose": "pAEDAzkBACBZAQCwkqlarBob3S1rQNE5BrJxBopPp16xHZLl9IL0F9FX4H_jmyP4iey10ddqco76vxfUqJWxZ_hHhL-aZRGPCsJMixfBGt64vvDouiqKMTG0sv0SsvOjVvnHSMgVpe8KzunIFBWtXxppn9F2BEQZ-_ID3yIFqp4PPB_wj17VgF4PACKs2d_9yAKmDzjHlAHsMCpW8w9-ak5KU24lGYjY4q4fc_8X5s1o4RfzQZj6GD4Cj6pzAccjb1J4pcvXgchXfSgBUNhr--cub3fWxu5A20N56Gen7jG_QnIqaQePxyjK6vDjQ6iEmuSxmNKskPwQqzxKrI-vGzdHQGVh7f-GdbOlIUMBAAE",
+        "storedSignCount": 0,
+        "credential": {
+          "id": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcFAAAAAQ",
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiY25OaE1qQTBPQzFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "signature": "iUkwB6aKg1FKZRbQ79JftehSc9r9yWWzft2QOCRigpV1-frEHtphEYj6P_VFvo5B371SjxWJhmeVWooSKCZWnDLfa4TTR45Y7crcmmIo1xctItC6h7yt5HzRIM_UYh5kZmQ5TzSSVXzt2lcVWuCf8caBdxMordMDeVyDqxNIX8YjgtD25Ahj2BHMkrgLx34zYoNlUPpHnGv5fjoWPW0kOXodJYPRDL1Wvh7jFPcfTUbkCzL_NcjBri-OOYYGs64tCR3AwBDl4POyWHl6EllFF3nGqPU90c1zCfmakiPbNtx99HoYL-GmcNxa4mSd8SDi_E6KKM_5IjP6wSlCam83IQA"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "signature_invalid"
+      }
+    },
+    {
+      "name": "reject_rsa2048_algorithm_confusion",
+      "description": "Reject algorithm confusion.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMjA0OC1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "storedPublicKeyCose": "pAEDAyYgWQEAsJKpWqwaG90ta0DROQaycQaKT6desR2S5fSC9BfRV-B_45sj-InstdHXanKO-r8X1KiVsWf4R4S_mmURjwrCTIsXwRreuL7w6LoqijExtLL9ErLzo1b5x0jIFaXvCs7pyBQVrV8aaZ_RdgREGfvyA98iBaqeDzwf8I9e1YBeDwAirNnf_cgCpg84x5QB7DAqVvMPfmpOSlNuJRmI2OKuH3P_F-bNaOEX80GY-hg-Ao-qcwHHI29SeKXL14HIV30oAVDYa_vnLm931sbuQNtDeehnp-4xv0JyKmkHj8coyurw40OohJrksZjSrJD8EKs8SqyPrxs3R0BlYe3_hnWzpSFDAQAB",
+        "storedSignCount": 0,
+        "credential": {
+          "id": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcFAAAAAQ",
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiY25OaE1qQTBPQzFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "signature": "iUkwB6aKg1FKZRbQ79JftehSc9r9yWWzft2QOCRigpV1-frEHtphEYj6P_VFvo5B371SjxWJhmeVWooSKCZWnDLfa4TTR45Y7crcmmIo1xctItC6h7yt5HzRIM_UYh5kZmQ5TzSSVXzt2lcVWuCf8caBdxMordMDeVyDqxNIX8YjgtD25Ahj2BHMkrgLx34zYoNlUPpHnGv5fjoWPW0kOXodJYPRDL1Wvh7jFPcfTUbkCzL_NcjBri-OOYYGs64tCR3AwBDl4POyWHl6EllFF3nGqPU90c1zCfmakiPbNtx99HoYL-GmcNxa4mSd8SDi_E6KKM_5IjP6wSlCam83IQ"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    },
+    {
+      "name": "reject_rsa2048_private_parameter",
+      "description": "Reject private parameter.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMjA0OC1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "storedPublicKeyCose": "pQEDAzkBACBZAQCwkqlarBob3S1rQNE5BrJxBopPp16xHZLl9IL0F9FX4H_jmyP4iey10ddqco76vxfUqJWxZ_hHhL-aZRGPCsJMixfBGt64vvDouiqKMTG0sv0SsvOjVvnHSMgVpe8KzunIFBWtXxppn9F2BEQZ-_ID3yIFqp4PPB_wj17VgF4PACKs2d_9yAKmDzjHlAHsMCpW8w9-ak5KU24lGYjY4q4fc_8X5s1o4RfzQZj6GD4Cj6pzAccjb1J4pcvXgchXfSgBUNhr--cub3fWxu5A20N56Gen7jG_QnIqaQePxyjK6vDjQ6iEmuSxmNKskPwQqzxKrI-vGzdHQGVh7f-GdbOlIUMBAAEiQQE",
+        "storedSignCount": 0,
+        "credential": {
+          "id": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcFAAAAAQ",
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiY25OaE1qQTBPQzFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "signature": "iUkwB6aKg1FKZRbQ79JftehSc9r9yWWzft2QOCRigpV1-frEHtphEYj6P_VFvo5B371SjxWJhmeVWooSKCZWnDLfa4TTR45Y7crcmmIo1xctItC6h7yt5HzRIM_UYh5kZmQ5TzSSVXzt2lcVWuCf8caBdxMordMDeVyDqxNIX8YjgtD25Ahj2BHMkrgLx34zYoNlUPpHnGv5fjoWPW0kOXodJYPRDL1Wvh7jFPcfTUbkCzL_NcjBri-OOYYGs64tCR3AwBDl4POyWHl6EllFF3nGqPU90c1zCfmakiPbNtx99HoYL-GmcNxa4mSd8SDi_E6KKM_5IjP6wSlCam83IQ"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    },
+    {
+      "name": "reject_rsa2048_rsa1024_modulus",
+      "description": "Reject rsa1024 modulus.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMjA0OC1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "storedPublicKeyCose": "pAEDAzkBACBYgCKs2d_9yAKmDzjHlAHsMCpW8w9-ak5KU24lGYjY4q4fc_8X5s1o4RfzQZj6GD4Cj6pzAccjb1J4pcvXgchXfSgBUNhr--cub3fWxu5A20N56Gen7jG_QnIqaQePxyjK6vDjQ6iEmuSxmNKskPwQqzxKrI-vGzdHQGVh7f-GdbOlIUMBAAE",
+        "storedSignCount": 0,
+        "credential": {
+          "id": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcFAAAAAQ",
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiY25OaE1qQTBPQzFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "signature": "iUkwB6aKg1FKZRbQ79JftehSc9r9yWWzft2QOCRigpV1-frEHtphEYj6P_VFvo5B371SjxWJhmeVWooSKCZWnDLfa4TTR45Y7crcmmIo1xctItC6h7yt5HzRIM_UYh5kZmQ5TzSSVXzt2lcVWuCf8caBdxMordMDeVyDqxNIX8YjgtD25Ahj2BHMkrgLx34zYoNlUPpHnGv5fjoWPW0kOXodJYPRDL1Wvh7jFPcfTUbkCzL_NcjBri-OOYYGs64tCR3AwBDl4POyWHl6EllFF3nGqPU90c1zCfmakiPbNtx99HoYL-GmcNxa4mSd8SDi_E6KKM_5IjP6wSlCam83IQ"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    },
+    {
+      "name": "reject_rsa2048_nonminimal_modulus",
+      "description": "Reject nonminimal modulus.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMjA0OC1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "storedPublicKeyCose": "pAEDAzkBACBZAQEAsJKpWqwaG90ta0DROQaycQaKT6desR2S5fSC9BfRV-B_45sj-InstdHXanKO-r8X1KiVsWf4R4S_mmURjwrCTIsXwRreuL7w6LoqijExtLL9ErLzo1b5x0jIFaXvCs7pyBQVrV8aaZ_RdgREGfvyA98iBaqeDzwf8I9e1YBeDwAirNnf_cgCpg84x5QB7DAqVvMPfmpOSlNuJRmI2OKuH3P_F-bNaOEX80GY-hg-Ao-qcwHHI29SeKXL14HIV30oAVDYa_vnLm931sbuQNtDeehnp-4xv0JyKmkHj8coyurw40OohJrksZjSrJD8EKs8SqyPrxs3R0BlYe3_hnWzpSFDAQAB",
+        "storedSignCount": 0,
+        "credential": {
+          "id": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcFAAAAAQ",
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiY25OaE1qQTBPQzFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "signature": "iUkwB6aKg1FKZRbQ79JftehSc9r9yWWzft2QOCRigpV1-frEHtphEYj6P_VFvo5B371SjxWJhmeVWooSKCZWnDLfa4TTR45Y7crcmmIo1xctItC6h7yt5HzRIM_UYh5kZmQ5TzSSVXzt2lcVWuCf8caBdxMordMDeVyDqxNIX8YjgtD25Ahj2BHMkrgLx34zYoNlUPpHnGv5fjoWPW0kOXodJYPRDL1Wvh7jFPcfTUbkCzL_NcjBri-OOYYGs64tCR3AwBDl4POyWHl6EllFF3nGqPU90c1zCfmakiPbNtx99HoYL-GmcNxa4mSd8SDi_E6KKM_5IjP6wSlCam83IQ"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    },
+    {
+      "name": "reject_rsa2048_even_exponent",
+      "description": "Reject even exponent.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMjA0OC1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "storedPublicKeyCose": "pAEDAzkBACBZAQCwkqlarBob3S1rQNE5BrJxBopPp16xHZLl9IL0F9FX4H_jmyP4iey10ddqco76vxfUqJWxZ_hHhL-aZRGPCsJMixfBGt64vvDouiqKMTG0sv0SsvOjVvnHSMgVpe8KzunIFBWtXxppn9F2BEQZ-_ID3yIFqp4PPB_wj17VgF4PACKs2d_9yAKmDzjHlAHsMCpW8w9-ak5KU24lGYjY4q4fc_8X5s1o4RfzQZj6GD4Cj6pzAccjb1J4pcvXgchXfSgBUNhr--cub3fWxu5A20N56Gen7jG_QnIqaQePxyjK6vDjQ6iEmuSxmNKskPwQqzxKrI-vGzdHQGVh7f-GdbOlIUEC",
+        "storedSignCount": 0,
+        "credential": {
+          "id": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcFAAAAAQ",
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiY25OaE1qQTBPQzFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "signature": "iUkwB6aKg1FKZRbQ79JftehSc9r9yWWzft2QOCRigpV1-frEHtphEYj6P_VFvo5B371SjxWJhmeVWooSKCZWnDLfa4TTR45Y7crcmmIo1xctItC6h7yt5HzRIM_UYh5kZmQ5TzSSVXzt2lcVWuCf8caBdxMordMDeVyDqxNIX8YjgtD25Ahj2BHMkrgLx34zYoNlUPpHnGv5fjoWPW0kOXodJYPRDL1Wvh7jFPcfTUbkCzL_NcjBri-OOYYGs64tCR3AwBDl4POyWHl6EllFF3nGqPU90c1zCfmakiPbNtx99HoYL-GmcNxa4mSd8SDi_E6KKM_5IjP6wSlCam83IQ"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    },
+    {
+      "name": "reject_rsa2048_nonminimal_exponent",
+      "description": "Reject nonminimal exponent.",
+      "input": {
+        "rpId": "example.com",
+        "expectedChallenge": "cnNhMjA0OC1pbmRlcGVuZGVudC12ZWN0b3I",
+        "expectedOrigin": "https://example.com",
+        "experimentalSlhDsa": false,
+        "storedPublicKeyCose": "pAEDAzkBACBZAQCwkqlarBob3S1rQNE5BrJxBopPp16xHZLl9IL0F9FX4H_jmyP4iey10ddqco76vxfUqJWxZ_hHhL-aZRGPCsJMixfBGt64vvDouiqKMTG0sv0SsvOjVvnHSMgVpe8KzunIFBWtXxppn9F2BEQZ-_ID3yIFqp4PPB_wj17VgF4PACKs2d_9yAKmDzjHlAHsMCpW8w9-ak5KU24lGYjY4q4fc_8X5s1o4RfzQZj6GD4Cj6pzAccjb1J4pcvXgchXfSgBUNhr--cub3fWxu5A20N56Gen7jG_QnIqaQePxyjK6vDjQ6iEmuSxmNKskPwQqzxKrI-vGzdHQGVh7f-GdbOlIUQAAQAB",
+        "storedSignCount": 0,
+        "credential": {
+          "id": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "rawId": "cnNhMjA0OC1pbmRlcGVuZGVudC1jcmVkZW50aWFs",
+          "type": "public-key",
+          "response": {
+            "authenticatorData": "o3mm9u6vuaVeN4wRgDTidR5oL6ufLTCrE9ISVYbOGUcFAAAAAQ",
+            "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiY25OaE1qQTBPQzFwYm1SbGNHVnVaR1Z1ZEMxMlpXTjBiM0kiLCJvcmlnaW4iOiJodHRwczovL2V4YW1wbGUuY29tIn0",
+            "signature": "iUkwB6aKg1FKZRbQ79JftehSc9r9yWWzft2QOCRigpV1-frEHtphEYj6P_VFvo5B371SjxWJhmeVWooSKCZWnDLfa4TTR45Y7crcmmIo1xctItC6h7yt5HzRIM_UYh5kZmQ5TzSSVXzt2lcVWuCf8caBdxMordMDeVyDqxNIX8YjgtD25Ahj2BHMkrgLx34zYoNlUPpHnGv5fjoWPW0kOXodJYPRDL1Wvh7jFPcfTUbkCzL_NcjBri-OOYYGs64tCR3AwBDl4POyWHl6EllFF3nGqPU90c1zCfmakiPbNtx99HoYL-GmcNxa4mSd8SDi_E6KKM_5IjP6wSlCam83IQ"
+          }
+        }
+      },
+      "expected": {
+        "success": false,
+        "error": "unsupported_cose_algorithm"
+      }
+    }
+  ]
+}

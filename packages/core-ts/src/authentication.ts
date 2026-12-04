@@ -1,5 +1,6 @@
-import { createVerify } from "node:crypto";
+import { createVerify, createPublicKey } from "node:crypto";
 import { decode } from "cbor-x";
+import { slh_dsa_sha2_128s } from "@noble/post-quantum/slh-dsa.js";
 import { ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import { base64urlDecode, sha256 } from "./util.js";
 import { verifyClientData } from "./clientdata.js";
@@ -8,73 +9,50 @@ import { SignatureInvalidError, SignCountRollbackError, UnsupportedAlgorithmErro
 import {
   validateCredentialPublicKey,
   COSE_ALG_ES256,
+  COSE_ALG_ES384,
+  COSE_ALG_RS256,
+  COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S,
   COSE_ALG_MLDSA65,
   COSE_ALG_MLDSA87,
   COSE_ALG_COMPOSITE_MLDSA65_ES256,
   COSE_KTY_COMPOSITE,
 } from "./cose.js";
-import type { AuthenticationInput, AuthenticationResult } from "./types.js";
+import type { AuthenticationInput, AuthenticationResult, LegacyCredentialFormat } from "./types.js";
 
 function identifyCOSEAlgorithm(coseBytes: Uint8Array): number {
   const raw = decode(coseBytes) as Record<string, unknown>;
   return raw["3"] as number;
 }
 
-function coseES256KeyToDer(coseBytes: Uint8Array): Buffer {
-  const raw = decode(coseBytes) as Record<string, unknown>;
-
-  const kty = raw["1"];
-  const alg = raw["3"];
-  const crv = raw["-1"];
-  const x = raw["-2"] as Uint8Array;
-  const y = raw["-3"] as Uint8Array;
-
-  if (kty !== 2 || alg !== COSE_ALG_ES256 || crv !== 1) {
-    throw new UnsupportedAlgorithmError();
-  }
-
-  // Encode as uncompressed EC point: 0x04 || x || y
-  const uncompressed = Buffer.concat([Buffer.from([0x04]), x, y]);
-
-  // Wrap in SubjectPublicKeyInfo ASN.1 DER for P-256
-  const ecOid = Buffer.from([0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01]); // 1.2.840.10045.2.1
-  const p256Oid = Buffer.from([0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07]); // 1.2.840.10045.3.1.7
-  const algoSeq = Buffer.concat([
-    Buffer.from([0x30, ecOid.length + p256Oid.length]),
-    ecOid,
-    p256Oid,
-  ]);
-  const bitString = Buffer.concat([
-    Buffer.from([0x03, uncompressed.length + 1, 0x00]),
-    uncompressed,
-  ]);
-  const spki = Buffer.concat([
-    Buffer.from([0x30, algoSeq.length + bitString.length]),
-    algoSeq,
-    bitString,
-  ]);
-
-  return spki;
+function verifyClassicalSignature(coseKeyBytes: Uint8Array, authDataRaw: Uint8Array, clientDataHash: Uint8Array, sigBytes: Uint8Array): void {
+  const key = decode(coseKeyBytes) as Record<string, unknown>;
+  const alg = key["3"];
+  const rsa = alg === COSE_ALG_RS256;
+  if (!rsa) validateDEREcdsaSignature(sigBytes, alg === COSE_ALG_ES384 ? 48 : 32);
+  try {
+    const publicKey = createPublicKey({ key: rsa
+      ? { kty: "RSA", n: Buffer.from(key["-1"] as Uint8Array).toString("base64url"), e: Buffer.from(key["-2"] as Uint8Array).toString("base64url") }
+      : { kty: "EC", crv: alg === COSE_ALG_ES384 ? "P-384" : "P-256", x: Buffer.from(key["-2"] as Uint8Array).toString("base64url"), y: Buffer.from(key["-3"] as Uint8Array).toString("base64url") }, format: "jwk" });
+    if (rsa && sigBytes.length !== (key["-1"] as Uint8Array).length) throw new SignatureInvalidError();
+    const verifier = createVerify(alg === COSE_ALG_ES384 ? "SHA384" : "SHA256");
+    verifier.update(Buffer.concat([authDataRaw, clientDataHash]));
+    if (!verifier.verify(publicKey, sigBytes)) throw new SignatureInvalidError();
+  } catch { throw new SignatureInvalidError(); }
 }
 
-function verifyES256Signature(
-  coseKeyBytes: Uint8Array,
-  authDataRaw: Uint8Array,
-  clientDataHash: Uint8Array,
-  sigBytes: Uint8Array,
-): void {
-  const spki = coseES256KeyToDer(coseKeyBytes);
-
-  const verifier = createVerify("SHA256");
-  verifier.update(Buffer.concat([authDataRaw, clientDataHash]));
-  const valid = verifier.verify(
-    { key: Buffer.concat([Buffer.from("-----BEGIN PUBLIC KEY-----\n"), Buffer.from(spki.toString("base64").replace(/(.{64})/g, "$1\n")), Buffer.from("\n-----END PUBLIC KEY-----")]), format: "pem" },
-    Buffer.from(sigBytes),
-  );
-
-  if (!valid) {
-    throw new SignatureInvalidError();
+/** WebAuthn ECDSA signatures are minimally encoded positive DER integers. */
+function validateDEREcdsaSignature(signature: Uint8Array, coordinateBytes: number): void {
+  const invalid = () => { throw new SignatureInvalidError(); };
+  if (signature.length < 8 || signature[0] !== 0x30 || signature[1] !== signature.length - 2 || signature[1] >= 0x80) invalid();
+  let offset = 2;
+  for (let i = 0; i < 2; i++) {
+    if (signature[offset++] !== 2) invalid();
+    const length = signature[offset++];
+    if (!length || length > coordinateBytes + 1 || offset + length > signature.length) invalid();
+    if ((signature[offset] & 0x80) || (length > 1 && signature[offset] === 0 && !(signature[offset + 1] & 0x80)) || (length === coordinateBytes + 1 && signature[offset] !== 0)) invalid();
+    offset += length;
   }
+  if (offset !== signature.length) invalid();
 }
 
 /** Verify an ES256 signature given raw uncompressed EC point bytes (65 bytes). */
@@ -224,23 +202,8 @@ export function verifyAuthentication(
 
   const clientDataHash = sha256(clientDataJSONRaw);
   const sigBytes = base64urlDecode(input.signature);
-  validateCredentialPublicKey(input.storedPublicKeyCose, input.legacyCredentialFormat);
-  const alg = identifyCOSEAlgorithm(input.storedPublicKeyCose);
-
-  switch (alg) {
-    case COSE_ALG_ES256:
-      verifyES256Signature(input.storedPublicKeyCose, authDataRaw, clientDataHash, sigBytes);
-      break;
-    case COSE_ALG_MLDSA65:
-    case COSE_ALG_MLDSA87:
-      verifyMLDSASignature(input.storedPublicKeyCose, authDataRaw, clientDataHash, sigBytes);
-      break;
-    case COSE_ALG_COMPOSITE_MLDSA65_ES256:
-      verifyCompositeSignature(input.storedPublicKeyCose, authDataRaw, clientDataHash, sigBytes);
-      break;
-    default:
-      throw new UnsupportedAlgorithmError();
-  }
+  verifyCredentialSignature(input.storedPublicKeyCose, authDataRaw, clientDataHash, sigBytes,
+    input.legacyCredentialFormat, input.experimentalSlhDsa);
 
   // Sign count rollback detection per WebAuthn spec §7.2 step 21.
   // If both stored and reported counts are non-zero, the new count must be greater.
@@ -254,4 +217,32 @@ export function verifyAuthentication(
     backupEligible: (parsed.flags & 0x08) !== 0,
     backupState: (parsed.flags & 0x10) !== 0,
   };
+}
+
+/** Shared credential signature path for assertions and packed self-attestation. */
+export function verifyCredentialSignature(coseKeyBytes: Uint8Array, authDataRaw: Uint8Array, clientDataHash: Uint8Array,
+  signature: Uint8Array, legacyCredentialFormat?: LegacyCredentialFormat, experimentalSlhDsa = false): void {
+  validateCredentialPublicKey(coseKeyBytes, legacyCredentialFormat, experimentalSlhDsa);
+  switch (identifyCOSEAlgorithm(coseKeyBytes)) {
+    case COSE_ALG_ES256:
+    case COSE_ALG_ES384:
+    case COSE_ALG_RS256:
+      verifyClassicalSignature(coseKeyBytes, authDataRaw, clientDataHash, signature);
+      return;
+    case COSE_ALG_MLDSA65:
+    case COSE_ALG_MLDSA87:
+      verifyMLDSASignature(coseKeyBytes, authDataRaw, clientDataHash, signature);
+      return;
+    case COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S: {
+      const key = decode(coseKeyBytes) as Record<string, unknown>;
+      let valid = false;
+      try { valid = slh_dsa_sha2_128s.verify(signature, Buffer.concat([authDataRaw, clientDataHash]), key["-1"] as Uint8Array); } catch { /* reject malformed backend input */ }
+      if (!valid) throw new SignatureInvalidError();
+      return;
+    }
+    case COSE_ALG_COMPOSITE_MLDSA65_ES256:
+      verifyCompositeSignature(coseKeyBytes, authDataRaw, clientDataHash, signature);
+      return;
+    default: throw new UnsupportedAlgorithmError();
+  }
 }

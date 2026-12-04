@@ -98,17 +98,17 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ~/_oqs
-          key: liboqs-67b35f20
+          key: liboqs-5a1a854b
       - name: Build and install liboqs
-        # liboqs-python 0.14.1 expects symbols not present in any tagged liboqs release,
-        # so we pin to a known-good commit on main. When upgrading liboqs-python, update:
+        # liboqs 0.16.0 supplies pure FIPS 205 SLH-DSA (not pre-standard SPHINCS+).
+        # Pin the exact release commit; when upgrading liboqs-python, update:
         #   1. The commit SHA below
         #   2. The cache key above (liboqs-<short-sha>)
         if: steps.cache-liboqs.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update && sudo apt-get install -y cmake ninja-build libssl-dev
           git clone https://github.com/open-quantum-safe/liboqs.git /tmp/liboqs
-          cd /tmp/liboqs && git checkout 67b35f20815b5d735359ca67050c6f59cc2eb26a
+          cd /tmp/liboqs && git checkout 5a1a854b0dc9f2141bdc771c555ee60c37950183
           cmake -S /tmp/liboqs -B /tmp/liboqs/build -G Ninja -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=$HOME/_oqs
           ninja -C /tmp/liboqs/build
           ninja -C /tmp/liboqs/build install
@@ -150,13 +150,13 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ~/_oqs
-          key: liboqs-67b35f20
+          key: liboqs-5a1a854b
       - name: Build and install liboqs
         if: steps.cache-liboqs.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update && sudo apt-get install -y cmake ninja-build libssl-dev
           git clone https://github.com/open-quantum-safe/liboqs.git /tmp/liboqs
-          cd /tmp/liboqs && git checkout 67b35f20815b5d735359ca67050c6f59cc2eb26a
+          cd /tmp/liboqs && git checkout 5a1a854b0dc9f2141bdc771c555ee60c37950183
           cmake -S /tmp/liboqs -B /tmp/liboqs/build -G Ninja -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=$HOME/_oqs
           ninja -C /tmp/liboqs/build
           ninja -C /tmp/liboqs/build install
@@ -185,13 +185,13 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ~/_oqs
-          key: liboqs-67b35f20
+          key: liboqs-5a1a854b
       - name: Build and install liboqs
         if: steps.cache-liboqs.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update && sudo apt-get install -y cmake ninja-build libssl-dev
           git clone https://github.com/open-quantum-safe/liboqs.git /tmp/liboqs
-          cd /tmp/liboqs && git checkout 67b35f20815b5d735359ca67050c6f59cc2eb26a
+          cd /tmp/liboqs && git checkout 5a1a854b0dc9f2141bdc771c555ee60c37950183
           cmake -S /tmp/liboqs -B /tmp/liboqs/build -G Ninja -DBUILD_SHARED_LIBS=ON -DCMAKE_INSTALL_PREFIX=$HOME/_oqs
           ninja -C /tmp/liboqs/build
           ninja -C /tmp/liboqs/build install

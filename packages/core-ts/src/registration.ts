@@ -5,6 +5,8 @@ import { verifyClientData } from "./clientdata.js";
 import { parseAuthenticatorData, verifyRPIdHash } from "./authdata.js";
 import {
   COSE_ALG_ES256,
+  COSE_ALG_ES384,
+  COSE_ALG_RS256,
   validateRegistrationPublicKey,
 } from "./cose.js";
 import {
@@ -105,7 +107,7 @@ export function verifyRegistration(
     throw new InvalidBackupStateError();
   }
 
-  validateRegistrationPublicKey(parsed.credentialKey!);
+  validateRegistrationPublicKey(parsed.credentialKey!, input.experimentalSlhDsa);
 
   // Verify attestation statement (none carries nothing to verify).
   // Same-documented policy for every x5c format: signatures verify with
@@ -117,8 +119,10 @@ export function verifyRegistration(
         // Full attestation: verify with x5c[0]
         verifyPackedFullAttestation(attStmt, authData, clientDataHash);
       } else {
-        // Self-attestation: verify with credential public key
-        verifyES256SelfAttestation(parsed.credentialKey!, authData, clientDataJSONRaw, attStmt.sig!);
+        // Self-attestation must use the credential's algorithm, not a caller's substitute.
+        const credentialKey = decode(parsed.credentialKey!) as Record<string, unknown>;
+        if (attStmt.alg !== credentialKey["3"]) throw new UnsupportedAlgorithmError();
+        verifyES256SelfAttestation(parsed.credentialKey!, authData, clientDataJSONRaw, attStmt.sig!, input.experimentalSlhDsa);
       }
     } else if (fmt === "tpm") {
       verifyTpmAttestation(attStmt, authData, clientDataHash, parsed.credentialKey!);
@@ -160,8 +164,12 @@ function verifyPackedFullAttestation(
   const verifyData = new Uint8Array([...authData, ...clientDataHash]);
 
   switch (stmt.alg) {
-    case COSE_ALG_ES256: {
-      const verifier = createVerify("SHA256");
+    case COSE_ALG_ES256:
+    case COSE_ALG_ES384:
+    case COSE_ALG_RS256: {
+      if (stmt.alg === COSE_ALG_ES384 && cert.publicKey.asymmetricKeyDetails?.namedCurve !== "secp384r1") throw new UnsupportedAlgorithmError();
+      if (stmt.alg === COSE_ALG_RS256 && (cert.publicKey.asymmetricKeyType !== "rsa" || (cert.publicKey.asymmetricKeyDetails?.modulusLength ?? 0) < 2048 || (cert.publicKey.asymmetricKeyDetails?.modulusLength ?? 0) > 8192)) throw new UnsupportedAlgorithmError();
+      const verifier = createVerify(stmt.alg === COSE_ALG_ES384 ? "SHA384" : "SHA256");
       verifier.update(verifyData);
       const valid = verifier.verify(
         { key: cert.publicKey, format: "pem" } as any,

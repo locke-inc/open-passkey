@@ -12,10 +12,13 @@ categories = ["authentication", "cryptography"]
 
 [dependencies]
 p256 = { version = "0.14", features = ["ecdsa", "sha256"] }
+p384 = { version = "0.14", features = ["ecdsa", "sha384"] }
+rsa = "0.9"
+fips205 = { version = "0.5", default-features = false, features = ["slh-dsa-sha2-128s"] }
 ecdsa = { version = "0.17", features = ["der"] }
 # Require the elliptic-curve release whose crypto-bigint floor includes the timing fixes.
 elliptic-curve = { version = "0.14.3", default-features = false }
-sha2 = "0.10"
+sha2 = { version = "0.10", features = ["oid"] }
 ciborium = "0.2"
 base64ct = { version = "1", features = ["alloc"] }
 serde_json = "1"

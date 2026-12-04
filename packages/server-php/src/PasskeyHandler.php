@@ -44,11 +44,10 @@ class PasskeyHandler
                 'name' => $username,
                 'displayName' => $username,
             ],
-            'pubKeyCredParams' => [
-                ['type' => 'public-key', 'alg' => -50],
-                ['type' => 'public-key', 'alg' => -49],
-                ['type' => 'public-key', 'alg' => -7],
-            ],
+            'pubKeyCredParams' => array_map(
+                static fn(int $alg) => ['type' => 'public-key', 'alg' => $alg],
+                $this->config->experimentalSlhDsa ? [-50, -65537, -35, -257, -7] : [-50, -35, -257, -7],
+            ),
             'authenticatorSelection' => [
                 'residentKey' => 'preferred',
                 'userVerification' => 'preferred',
@@ -101,6 +100,7 @@ class PasskeyHandler
                 rpId: $this->config->rpId,
                 expectedChallenge: $expectedChallenge,
                 expectedOrigin: $this->config->origin,
+                experimentalSlhDsa: $this->config->experimentalSlhDsa,
                 clientDataJSON: $response['clientDataJSON'] ?? '',
                 attestationObject: $response['attestationObject'] ?? '',
             );
@@ -198,6 +198,7 @@ class PasskeyHandler
                 rpId: $this->config->rpId,
                 expectedChallenge: $challenge,
                 expectedOrigin: $this->config->origin,
+                experimentalSlhDsa: $this->config->experimentalSlhDsa,
                 storedPublicKeyCose: $stored->publicKeyCose,
                 storedSignCount: $stored->signCount,
                 legacyCredentialFormat: $stored->legacyCredentialFormat,

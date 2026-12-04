@@ -10,5 +10,6 @@ public class RegistrationInput
     public IReadOnlyList<string>? AdditionalOrigins { get; set; }
     public required string ClientDataJSON { get; set; }
     public required string AttestationObject { get; set; }
+    public bool ExperimentalSlhDsa { get; set; }
     public bool RequireUserVerification { get; set; }
 }

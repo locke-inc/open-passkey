@@ -10,6 +10,12 @@ RSpec.describe "Authentication vectors" do
   data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/mldsa65_authentication.json", __dir__)))["vectors"]
   data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/mldsa87_authentication.json", __dir__)))["vectors"]
 
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/es384_authentication.json", __dir__)))["vectors"]
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/rsa3072_authentication.json", __dir__)))["vectors"]
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/slhdsa128s_authentication.json", __dir__)))["vectors"]
+
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/rsa2048_authentication.json", __dir__)))["vectors"]
+
   data["vectors"].each do |vector|
     it vector["name"] do
       run_authentication_vector(vector)
@@ -34,6 +40,7 @@ RSpec.describe "Authentication vectors" do
         client_data_json: response["clientDataJSON"],
         authenticator_data: response["authenticatorData"],
         signature: response["signature"],
+        experimental_slh_dsa: input.fetch("experimentalSlhDsa", false),
         legacy_credential_format: input["legacyCredentialFormat"]
       )
 
@@ -51,6 +58,7 @@ RSpec.describe "Authentication vectors" do
           client_data_json: response["clientDataJSON"],
           authenticator_data: response["authenticatorData"],
           signature: response["signature"],
+        experimental_slh_dsa: input.fetch("experimentalSlhDsa", false),
           legacy_credential_format: input["legacyCredentialFormat"]
         )
       }.to raise_error(OpenPasskey::WebAuthnError) { |e|

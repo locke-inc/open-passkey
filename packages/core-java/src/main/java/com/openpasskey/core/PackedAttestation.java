@@ -21,16 +21,15 @@ public final class PackedAttestation {
                                              byte[] clientDataJSONRaw, byte[] sig)
             throws WebAuthnException {
         int alg = ((Number) coseKey.get(CoseConstants.LABEL_ALG)).intValue();
-        if (alg != CoseConstants.ALG_ES256) {
-            throw new WebAuthnException("unsupported_cose_algorithm",
-                    "Self-attestation only supported for ES256");
+        byte[] verifyData = concat(authData, AuthData.sha256(clientDataJSONRaw));
+        boolean valid;
+        switch(alg) {
+            case CoseConstants.ALG_ES256: valid=ES256.verify(ES256.publicKeyFromCose(coseKey),verifyData,sig); break;
+            case CoseConstants.ALG_ES384: valid=ES384.verify(ES384.publicKeyFromCose(coseKey),verifyData,sig); break;
+            case CoseConstants.ALG_RS256: valid=RS256.verify(coseKey,verifyData,sig); break;
+            case CoseConstants.ALG_EXPERIMENTAL_SLHDSA_SHA2_128S: valid=SLHDSA.verify((byte[])coseKey.get(-1),verifyData,sig); break;
+            default: throw new WebAuthnException("unsupported_cose_algorithm", "Unsupported algorithm");
         }
-
-        byte[] clientDataHash = AuthData.sha256(clientDataJSONRaw);
-        byte[] verifyData = concat(authData, clientDataHash);
-
-        PublicKey pubKey = ES256.publicKeyFromCose(coseKey);
-        boolean valid = ES256.verify(pubKey, verifyData, sig);
         if (!valid) {
             throw new WebAuthnException("signature_invalid",
                     "Packed self-attestation signature invalid");

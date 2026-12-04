@@ -27,7 +27,7 @@ export function inventoryCredential(record) {
     const key = decode(bytes);
     result.alg = Number.isSafeInteger(key?.['3']) ? key['3'] : null;
     result.kty = Number.isSafeInteger(key?.['1']) ? key['1'] : null;
-    validateCredentialPublicKey(bytes, record.legacyCredentialFormat ?? undefined);
+    validateCredentialPublicKey(bytes, record.legacyCredentialFormat ?? undefined, true);
     if (record.legacyCredentialFormat) {
       // This annotation must come from independently established deployment/enrollment records.
       if (!record.enrollmentProvenance) throw Error('legacy provenance evidence missing');
@@ -35,9 +35,14 @@ export function inventoryCredential(record) {
       result.action = 're-enroll; retain original encoding';
     } else {
       // Duplicate/optional/noncanonical fields are not standard WebAuthn credential encodings.
-      validateRegistrationPublicKey(bytes);
-      const classifications = { '-50': 'standard-mldsa87-encoding', '-49': 'standard-mldsa65-encoding', '-7': 'classical-es256' };
+      validateRegistrationPublicKey(bytes, true);
+      const classifications = { '-50': 'standard-mldsa87-encoding', '-49': 'standard-mldsa65-encoding', '-7': 'classical-es256', '-35': 'classical-es384', '-257': 'classical-rs256', '-65537': 'experimental-private-slh-dsa-sha2-128s-encoding' };
       result.classification = classifications[result.alg] ?? 'unknown';
+      if (result.alg === -257) {
+        const modulus = key['-1'];
+        result.rsaModulusBits = (modulus.length - 1) * 8 + 32 - Math.clz32(modulus[0]);
+      }
+      if (result.alg === -65537) result.action = 'private-use experimental profile; verify trusted opt-in and plan re-enrollment when assigned';
     }
   } catch {
     result.action = 'investigate provenance; do not count as post-quantum';

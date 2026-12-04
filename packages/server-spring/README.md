@@ -88,3 +88,7 @@ mvn test
 ## License
 
 MIT
+
+## Algorithm policy
+
+ML-DSA-87 is preferred, followed by ES384, RSA, and ES256 last. RSA-2048 credentials remain supported; the software authenticator generates RSA-4096. Private-use SLH-DSA-SHA2-128s is disabled by default and requires trusted producer/verifier opt-in. See [algorithm policy](../../docs/ALGORITHM_POLICY.md) for exact configuration names, formats and identifier status.

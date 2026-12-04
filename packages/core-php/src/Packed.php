@@ -6,12 +6,13 @@ namespace OpenPasskey;
 
 class Packed
 {
-    public static function verify(array $attStmt, string $authData, string $clientDataJSONRaw, string $credentialKey): void
+    public static function verify(array $attStmt, string $authData, string $clientDataJSONRaw, string $credentialKey, bool $experimentalSlhDsa = false): void
     {
         if (isset($attStmt['x5c'])) {
             self::verifyFullAttestation($attStmt, $authData, $clientDataJSONRaw);
         } else {
-            Signature::verify($credentialKey, $authData, $clientDataJSONRaw, $attStmt['sig']);
+            if (($attStmt['alg'] ?? null) !== (CborDecoder::decode($credentialKey)[3] ?? null)) throw new WebAuthnException('unsupported_cose_algorithm');
+            Signature::verify($credentialKey, $authData, $clientDataJSONRaw, $attStmt['sig'], null, $experimentalSlhDsa);
         }
     }
 

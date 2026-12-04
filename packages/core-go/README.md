@@ -81,9 +81,19 @@ if err != nil {
 | Constant | COSE alg | Algorithm |
 |----------|----------|-----------|
 | `AlgES256` | -7 | ECDSA P-256 (classical) |
+| `AlgES384` | -35 | ECDSA P-384 with SHA-384 (classical) |
+| `AlgRS256` | -257 | RSA PKCS#1 v1.5 with SHA-256; 2048–8192-bit public keys |
 | `AlgMLDSA87` | -50 | ML-DSA-87 / FIPS 204 (post-quantum) |
 | `AlgMLDSA65` | -49 | ML-DSA-65 / FIPS 204 (post-quantum) |
+| `AlgExperimentalSLHDSASHA2128s` | private-use -65537 | SLH-DSA-SHA2-128s / FIPS 205; explicit experimental opt-in only |
 | `AlgCompositeMLDSA65ES256` | -52 | Legacy private composite only; -52 is IANA ESP512 |
+
+Private-use SLH is rejected unless trusted configuration sets `ExperimentalSLHDSA`
+on both registration and authentication inputs. It is not an IANA assignment or a
+claim of browser/provider interoperability. Never populate this policy from a
+ceremony request. Pure SLH uses an empty context, a 32-byte public key and a raw
+7856-byte signature. RSA-2048 is retained for compatibility; producers should use
+4096-bit keys for new software credentials. RSA and both ECDSA profiles remain classical.
 
 ### Attestation
 
@@ -99,7 +109,7 @@ Tests run against shared JSON vectors in `spec/vectors/`.
 
 ## Dependencies
 
-- [cloudflare/circl](https://github.com/cloudflare/circl) -- ML-DSA-65 (Dilithium3) signature verification
+- [cloudflare/circl](https://github.com/cloudflare/circl) -- ML-DSA-65/87 and FIPS 205 SLH-DSA signature verification
 - [fxamacker/cbor/v2](https://github.com/fxamacker/cbor) -- CBOR decoding for COSE keys and attestation objects
 
 ## Related Packages

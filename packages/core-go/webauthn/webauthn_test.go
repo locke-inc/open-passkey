@@ -104,6 +104,19 @@ func TestStandardMLDSA65RegistrationVectors(t *testing.T) {
 	testRegistrationVectorFile(t, "mldsa65_registration.json")
 }
 
+func TestES384RegistrationVectors(t *testing.T) {
+	testRegistrationVectorFile(t, "es384_registration.json")
+}
+func TestSLHDSA128sRegistrationVectors(t *testing.T) {
+	testRegistrationVectorFile(t, "slhdsa128s_registration.json")
+}
+func TestRSA3072RegistrationVectors(t *testing.T) {
+	testRegistrationVectorFile(t, "rsa3072_registration.json")
+}
+func TestRSA2048RegistrationVectors(t *testing.T) {
+	testRegistrationVectorFile(t, "rsa2048_registration.json")
+}
+
 func testRegistrationVectorFile(t *testing.T, filename string) {
 	t.Helper()
 	vf := loadVectors(t, filename)
@@ -115,11 +128,12 @@ func testRegistrationVectorFile(t *testing.T, filename string) {
 			response := credential["response"].(map[string]any)
 
 			result, err := webauthn.VerifyRegistration(webauthn.RegistrationInput{
-				RPID:              input["rpId"].(string),
-				ExpectedChallenge: input["expectedChallenge"].(string),
-				ExpectedOrigin:    input["expectedOrigin"].(string),
-				ClientDataJSON:    response["clientDataJSON"].(string),
-				AttestationObject: response["attestationObject"].(string),
+				ExperimentalSLHDSA: input["experimentalSlhDsa"] == true,
+				RPID:               input["rpId"].(string),
+				ExpectedChallenge:  input["expectedChallenge"].(string),
+				ExpectedOrigin:     input["expectedOrigin"].(string),
+				ClientDataJSON:     response["clientDataJSON"].(string),
+				AttestationObject:  response["attestationObject"].(string),
 			})
 
 			if vec.Expected.Success {
@@ -177,6 +191,19 @@ func TestStandardMLDSA65AuthenticationVectors(t *testing.T) {
 	testAuthenticationVectorFile(t, "mldsa65_authentication.json")
 }
 
+func TestES384AuthenticationVectors(t *testing.T) {
+	testAuthenticationVectorFile(t, "es384_authentication.json")
+}
+func TestSLHDSA128sAuthenticationVectors(t *testing.T) {
+	testAuthenticationVectorFile(t, "slhdsa128s_authentication.json")
+}
+func TestRSA3072AuthenticationVectors(t *testing.T) {
+	testAuthenticationVectorFile(t, "rsa3072_authentication.json")
+}
+func TestRSA2048AuthenticationVectors(t *testing.T) {
+	testAuthenticationVectorFile(t, "rsa2048_authentication.json")
+}
+
 func testAuthenticationVectorFile(t *testing.T, filename string) {
 	t.Helper()
 	vf := loadVectors(t, filename)
@@ -201,6 +228,7 @@ func testAuthenticationVectorFile(t *testing.T, filename string) {
 			}
 
 			result, err := webauthn.VerifyAuthentication(webauthn.AuthenticationInput{
+				ExperimentalSLHDSA:     input["experimentalSlhDsa"] == true,
 				LegacyCredentialFormat: legacyFormat,
 				RPID:                   input["rpId"].(string),
 				ExpectedChallenge:      input["expectedChallenge"].(string),
