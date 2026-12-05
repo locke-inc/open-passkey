@@ -203,6 +203,10 @@ public final class WebAuthn {
                     throw new WebAuthnException("signature_invalid", "Signature invalid");
                 break;
             }
+            case -65538: {
+                if (!Composite87.verify((byte[])coseKey.get(-1), verifyData, signature)) throw new WebAuthnException("signature_invalid", "Invalid composite signature");
+                break;
+            }
             case CoseConstants.ALG_EXPERIMENTAL_SLHDSA_SHA2_128S: {
                 if (!SLHDSA.verify((byte[]) coseKey.get(-1), verifyData, signature))
                     throw new WebAuthnException("signature_invalid", "Signature invalid");
@@ -291,6 +295,8 @@ public final class WebAuthn {
         byte[] expected;
         if (Integer.valueOf(-257).equals(key.get(3))) {
             expected = concat(concat(new byte[]{(byte)0xa4,1,3,3,0x39,1,0,0x20}, canonicalBytes((byte[])key.get(-1))), concat(new byte[]{0x21},canonicalBytes((byte[])key.get(-2))));
+        } else if (Integer.valueOf(-65538).equals(key.get(3))) {
+            expected = concat(new byte[]{(byte)0xa3,1,7,3,0x3a,0,1,0,1,0x20,0x59,0x0a,(byte)0x81}, (byte[])key.get(-1));
         } else if (Integer.valueOf(-65537).equals(key.get(3))) {
             expected = concat(new byte[]{(byte)0xa3,1,7,3,0x3a,0,1,0,0,0x20,0x58,0x20}, (byte[])key.get(-1));
         } else if (Integer.valueOf(-35).equals(key.get(3))) {
@@ -319,6 +325,9 @@ public final class WebAuthn {
                 && pub instanceof byte[] && ((byte[]) pub).length == size && !key.containsKey(-2);
         } else if (Integer.valueOf(3).equals(kty) && Integer.valueOf(-257).equals(alg)) {
             valid = RS256.validKey(key);
+        } else if (Integer.valueOf(7).equals(kty) && Integer.valueOf(-65538).equals(alg)) {
+            valid = pub instanceof byte[] && ((byte[])pub).length == 2689 && ((byte[])pub)[2592] == 4 && !key.containsKey(-2);
+            if (valid) Composite87.publicKey((byte[])pub);
         } else if (experimentalSlhDsa && Integer.valueOf(7).equals(kty) && Integer.valueOf(-65537).equals(alg)) {
             valid = pub instanceof byte[] && ((byte[])pub).length == 32 && !key.containsKey(-2);
         } else if (Integer.valueOf(2).equals(kty) && Integer.valueOf(-35).equals(alg) && Integer.valueOf(2).equals(pub)) {

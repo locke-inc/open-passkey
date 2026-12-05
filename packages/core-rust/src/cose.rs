@@ -6,6 +6,7 @@ pub const COSE_ALG_RS256: i128 = -257;
 pub const COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S: i128 = -65537;
 pub const COSE_ALG_MLDSA65: i128 = -49;
 pub const COSE_ALG_MLDSA87: i128 = -50;
+pub const COSE_ALG_EXPERIMENTAL_MLDSA87_ES384: i128 = -65538;
 pub const COSE_ALG_COMPOSITE_MLDSA65_ES256: i128 = -52;
 
 /// COSE key type identifiers

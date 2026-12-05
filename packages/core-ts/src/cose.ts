@@ -3,6 +3,9 @@ import { createPublicKey } from "node:crypto";
 import { UnsupportedAlgorithmError } from "./errors.js";
 import type { LegacyCredentialFormat } from "./types.js";
 
+/** Private-use COSE identifier for the experimental ML-DSA-87-ES384 profile. */
+export const COSE_ALG_EXPERIMENTAL_MLDSA87_ES384 = -65538;
+
 /** IANA COSE algorithms. ES384 is specialized to P-384 by WebAuthn. */
 export const COSE_ALG_ES256 = -7;
 export const COSE_ALG_ES384 = -35;
@@ -31,6 +34,11 @@ export function validateCredentialPublicKey(bytes: Uint8Array, format?: LegacyCr
     return;
   }
   if (format !== undefined && format !== "open-passkey-mldsa65-v0") throw new UnsupportedAlgorithmError();
+  if (alg === COSE_ALG_EXPERIMENTAL_MLDSA87_ES384) {
+    if (format !== undefined || kty !== 7 || !(pub instanceof Uint8Array) || pub.length !== 2689 || pub[2592] !== 4 || Object.hasOwn(key, "-2")) throw new UnsupportedAlgorithmError();
+    validateECPoint(pub.slice(2593, 2641), pub.slice(2641), true);
+    return;
+  }
   if (alg === COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S) {
     if (experimentalSlhDsa !== true || format !== undefined || kty !== 7 || !(pub instanceof Uint8Array) || pub.length !== 32 || Object.hasOwn(key, "-2")) throw new UnsupportedAlgorithmError();
     return;
@@ -59,7 +67,7 @@ export function validateRegistrationPublicKey(bytes: Uint8Array, experimentalSlh
   validateCredentialPublicKey(bytes, undefined, experimentalSlhDsa);
   const key = decode(bytes) as Record<string, unknown>;
   const alg = key["3"];
-  const akp = alg === COSE_ALG_MLDSA65 || alg === COSE_ALG_MLDSA87 || alg === COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S;
+  const akp = alg === COSE_ALG_EXPERIMENTAL_MLDSA87_ES384 || alg === COSE_ALG_MLDSA65 || alg === COSE_ALG_MLDSA87 || alg === COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S;
   const rsa = alg === COSE_ALG_RS256;
   const required = akp ? ["1", "3", "-1"] : rsa ? ["1", "3", "-1", "-2"] : ["1", "3", "-1", "-2", "-3"];
   if (Object.keys(key).length !== required.length || required.some((field) => !Object.hasOwn(key, field))) throw new UnsupportedAlgorithmError();

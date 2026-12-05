@@ -70,6 +70,15 @@ fn validate_public_key(
     } else if kty == Some(7) && matches!(alg, Some(-49) | Some(-50)) {
         let size = if alg == Some(-50) { 2592 } else { 1952 };
         pub_key.as_ref().map_or(false, |p| p.len() == size) && !has(-2)
+    } else if kty == Some(7) && alg == Some(-65538) {
+        if let Some(ref p) = pub_key {
+            p.len() == 2689
+                && p[2592] == 4
+                && !has(-2)
+                && additional_algorithms::p384_key(&p[2593..2641], &p[2641..]).is_ok()
+        } else {
+            false
+        }
     } else if kty == Some(7) && alg == Some(-65537) {
         experimental_slh_dsa && pub_key.as_ref().map_or(false, |p| p.len() == 32) && !has(-2)
     } else if kty == Some(3) && alg == Some(-257) {
@@ -108,7 +117,7 @@ fn validate_registration_key(
 ) -> Result<(), WebAuthnError> {
     validate_public_key(map, None, experimental_slh_dsa)?;
     let alg = get_cose_int_value(map, 3);
-    let required: &[i128] = if matches!(alg, Some(-49) | Some(-50) | Some(-65537)) {
+    let required: &[i128] = if matches!(alg, Some(-49) | Some(-50) | Some(-65537) | Some(-65538)) {
         &[1, 3, -1]
     } else if alg == Some(-257) {
         &[1, 3, -1, -2]
@@ -336,6 +345,11 @@ pub(crate) fn verify_signature(
             let e = get_cose_bytes(map, -2).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
             let message = additional_algorithms::webauthn_message(auth_data_bytes, client_data_raw);
             additional_algorithms::verify_rs256(&n, &e, &message, signature_bytes)?;
+        }
+        -65538 => {
+            let public = get_cose_bytes(map, -1).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;
+            let message = additional_algorithms::webauthn_message(auth_data_bytes, client_data_raw);
+            additional_algorithms::verify_composite87(&public, &message, signature_bytes)?;
         }
         cose::COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S => {
             let public = get_cose_bytes(map, -1).ok_or(WebAuthnError::UnsupportedCoseAlgorithm)?;

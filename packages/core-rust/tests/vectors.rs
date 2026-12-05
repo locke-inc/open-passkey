@@ -50,7 +50,7 @@ fn test_registration_vectors() {
     .unwrap();
     file.vectors.extend(extra.vectors);
 
-    for name in ["es384", "slhdsa128s", "rsa3072", "rsa2048"] {
+    for name in ["composite87", "es384", "slhdsa128s", "rsa3072", "rsa2048"] {
         let extra: VectorFile = serde_json::from_str(
             &fs::read_to_string(format!("../../spec/vectors/{}_registration.json", name)).unwrap(),
         )
@@ -234,7 +234,7 @@ fn run_authentication_vector(v: &Vector, legacy_format: Option<&str>) {
 
 #[test]
 fn test_additional_algorithm_authentication_vectors() {
-    for name in ["es384", "slhdsa128s", "rsa3072", "rsa2048"] {
+    for name in [ "es384", "slhdsa128s", "rsa3072", "rsa2048"] {
         let file: VectorFile = serde_json::from_str(
             &fs::read_to_string(format!("../../spec/vectors/{}_authentication.json", name))
                 .unwrap(),
@@ -243,5 +243,16 @@ fn test_additional_algorithm_authentication_vectors() {
         for vector in &file.vectors {
             run_authentication_vector(vector, None);
         }
+    }
+}
+
+#[test]
+fn test_composite87_authentication_vectors() {
+    let file: VectorFile = serde_json::from_str(
+        &fs::read_to_string("../../spec/vectors/composite87_authentication.json").unwrap(),
+    )
+    .unwrap();
+    for v in &file.vectors {
+        run_authentication_vector(v, None);
     }
 }

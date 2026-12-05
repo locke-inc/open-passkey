@@ -53,6 +53,7 @@ public class VectorTest {
         JsonNode root = loadVectors("registration.json");
         ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("mldsa65_registration.json").get("vectors"));
         ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("mldsa87_registration.json").get("vectors"));
+        ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("composite87_registration.json").get("vectors"));
         ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("es384_registration.json").get("vectors"));
         ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("rsa3072_registration.json").get("vectors"));
         ((com.fasterxml.jackson.databind.node.ArrayNode) root.get("vectors")).addAll((com.fasterxml.jackson.databind.node.ArrayNode) loadVectors("slhdsa128s_registration.json").get("vectors"));
@@ -112,6 +113,7 @@ public class VectorTest {
         tests.addAll(buildAuthenticationTests("authentication.json", "authentication"));
         tests.addAll(buildAuthenticationTests("mldsa65_authentication.json", "mldsa65"));
         tests.addAll(buildAuthenticationTests("mldsa87_authentication.json", "mldsa87"));
+        tests.addAll(buildAuthenticationTests("composite87_authentication.json", "composite87"));
         tests.addAll(buildAuthenticationTests("es384_authentication.json", "es384"));
         tests.addAll(buildAuthenticationTests("rsa3072_authentication.json", "rsa3072"));
         tests.addAll(buildAuthenticationTests("rsa2048_authentication.json", "rsa2048"));

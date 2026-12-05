@@ -53,9 +53,11 @@ var cborCTAP2EncMode, _ = cbor.CTAP2EncOptions().EncMode()
 
 // COSE algorithm identifiers.
 const (
-	AlgES256 = -7   // ECDSA w/ SHA-256 on P-256
-	AlgES384 = -35  // ECDSA w/ SHA-384 on P-384 (WebAuthn profile)
-	AlgRS256 = -257 // RSA PKCS#1 v1.5 w/ SHA-256; 2048-8192-bit credentials only.
+	// AlgExperimentalMLDSA87ES384 is the private-use RFC10073/draft-07 hybrid profile.
+	AlgExperimentalMLDSA87ES384 = -65538
+	AlgES256                    = -7   // ECDSA w/ SHA-256 on P-256
+	AlgES384                    = -35  // ECDSA w/ SHA-384 on P-384 (WebAuthn profile)
+	AlgRS256                    = -257 // RSA PKCS#1 v1.5 w/ SHA-256; 2048-8192-bit credentials only.
 	// AlgExperimentalSLHDSASHA2128s is a private-use, opt-in profile, NOT an IANA assignment.
 	AlgExperimentalSLHDSASHA2128s = -65537
 	AlgMLDSA65                    = -49 // ML-DSA-65 (Dilithium3, FIPS 204)
@@ -1165,6 +1167,26 @@ type coseMLDSAKey struct {
 	Pub []byte `cbor:"-1,keyasint"` // raw ML-DSA public key bytes
 }
 
+// CredentialAlgorithm reports the algorithm header of an already enrolled credential.
+// This is metadata only: it neither validates the complete key nor establishes PQ
+// assurance or legacy provenance. Verification must still use VerifyAuthentication.
+// Malformed CBOR, duplicate labels and missing/noninteger headers are rejected.
+func CredentialAlgorithm(publicKeyCOSE []byte) (int, error) {
+	var fields map[int]cbor.RawMessage
+	if err := cborDecMode.Unmarshal(publicKeyCOSE, &fields); err != nil {
+		return 0, ErrUnsupportedAlg
+	}
+	var kty int
+	if cborDecMode.Unmarshal(fields[1], &kty) != nil || kty <= 0 || len(fields[3]) == 0 {
+		return 0, ErrUnsupportedAlg
+	}
+	algorithm, err := identifyCOSEAlgorithm(publicKeyCOSE)
+	if err != nil || algorithm == 0 {
+		return 0, ErrUnsupportedAlg
+	}
+	return algorithm, nil
+}
+
 // identifyCOSEAlgorithm returns the COSE algorithm ID from a raw COSE key.
 func identifyCOSEAlgorithm(data []byte) (int, error) {
 	var header coseKeyHeader
@@ -1495,6 +1517,8 @@ func verifySignatureWithFormat(coseKeyData, authData, clientDataJSON, signatureB
 			return err
 		}
 		return verifySignatureRS256(pubKey, authData, clientDataJSON, signatureBytes)
+	case AlgExperimentalMLDSA87ES384:
+		return verifySignatureMLDSA87ES384(coseKeyData, authData, clientDataJSON, signatureBytes)
 	case AlgExperimentalSLHDSASHA2128s:
 		pubKey, err := decodeExperimentalSLHDSAPublicKey(coseKeyData)
 		if err != nil {
@@ -1549,6 +1573,9 @@ func validateCredentialPublicKey(data []byte, format LegacyCredentialFormat, exp
 			return err
 		case AlgRS256:
 			_, err := decodeRS256PublicKey(data)
+			return err
+		case AlgExperimentalMLDSA87ES384:
+			_, _, err := decodeMLDSA87ES384PublicKey(data)
 			return err
 		case AlgExperimentalSLHDSASHA2128s:
 			if len(experimentalSLHDSA) == 0 || !experimentalSLHDSA[0] {

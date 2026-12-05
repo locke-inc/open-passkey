@@ -46,7 +46,7 @@ class PasskeyHandler
             ],
             'pubKeyCredParams' => array_map(
                 static fn(int $alg) => ['type' => 'public-key', 'alg' => $alg],
-                $this->config->experimentalSlhDsa ? [-50, -65537, -35, -257, -7] : [-50, -35, -257, -7],
+                $this->config->experimentalSlhDsa ? [-65538, -50, -65537, -35, -257, -7] : [-65538, -50, -35, -257, -7],
             ),
             'authenticatorSelection' => [
                 'residentKey' => 'preferred',

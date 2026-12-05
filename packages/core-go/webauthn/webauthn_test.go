@@ -258,3 +258,10 @@ func testAuthenticationVectorFile(t *testing.T, filename string) {
 		})
 	}
 }
+
+func TestComposite87RegistrationVectors(t *testing.T) {
+	testRegistrationVectorFile(t, "composite87_registration.json")
+}
+func TestComposite87AuthenticationVectors(t *testing.T) {
+	testAuthenticationVectorFile(t, "composite87_authentication.json")
+}

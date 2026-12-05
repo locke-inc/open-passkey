@@ -30,7 +30,7 @@ module OpenPasskey
         verify_raw(pub, verify_data, signature)
       end
 
-      def verify_raw(public_key, message, signature)
+      def verify_raw(public_key, message, signature, context = "".b)
         unless public_key.is_a?(String) && public_key.bytesize == Cose::MLDSA87_PUB_KEY_SIZE
           raise WebAuthnError.new("unsupported_cose_algorithm")
         end
@@ -46,10 +46,13 @@ module OpenPasskey
         key_ptr = FFI::MemoryPointer.new(:uint8, Cose::MLDSA87_PUB_KEY_SIZE)
         key_ptr.put_bytes(0, public_key)
 
-        result = OqsBindings.oqs_sig_verify(
+        ctx_ptr = FFI::MemoryPointer.new(:uint8, [context.bytesize,1].max)
+        ctx_ptr.put_bytes(0,context)
+        result = OqsBindings.oqs_sig_verify_with_ctx(
           @sig_ctx,
           msg_ptr, message.bytesize,
           sig_ptr, signature.bytesize,
+          ctx_ptr, context.bytesize,
           key_ptr
         )
 
@@ -70,6 +73,8 @@ module OpenPasskey
           attach_function :oqs_sig_new, :OQS_SIG_new, [:string], :pointer
           attach_function :oqs_sig_verify, :OQS_SIG_verify,
             [:pointer, :pointer, :size_t, :pointer, :size_t, :pointer], :int
+          attach_function :oqs_sig_verify_with_ctx, :OQS_SIG_verify_with_ctx_str,
+            [:pointer,:pointer,:size_t,:pointer,:size_t,:pointer,:size_t,:pointer], :int
           attach_function :oqs_sig_free, :OQS_SIG_free, [:pointer], :void
         end
 

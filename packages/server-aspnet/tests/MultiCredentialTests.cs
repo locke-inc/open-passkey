@@ -69,7 +69,7 @@ public class MultiCredentialTests
         var response = service.BeginRegistration("new-user", "bob");
         using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(response));
         var parameters = json.RootElement.GetProperty("pubKeyCredParams").EnumerateArray().ToArray();
-        Assert.Equal(new[] { -50, -35, -257, -7 }, parameters.Select(p => p.GetProperty("alg").GetInt32()));
+        Assert.Equal(new[] { -65538, -50, -35, -257, -7 }, parameters.Select(p => p.GetProperty("alg").GetInt32()));
         Assert.All(parameters, p => Assert.Equal("public-key", p.GetProperty("type").GetString()));
     }
 
@@ -97,7 +97,7 @@ public class MultiCredentialTests
         var config=Config(); config.ExperimentalSlhDsa=enabled;
         var service=new PasskeyService(config);
         var options=System.Text.Json.JsonSerializer.SerializeToElement(service.BeginRegistration("owner","reader"));
-        Assert.Equal(enabled ? new[]{-50,-65537,-35,-257,-7} : new[]{-50,-35,-257,-7},options.GetProperty("pubKeyCredParams").EnumerateArray().Select(p=>p.GetProperty("alg").GetInt32()));
+        Assert.Equal(enabled ? new[]{-65538, -50,-65537,-35,-257,-7} : new[]{-65538, -50,-35,-257,-7},options.GetProperty("pubKeyCredParams").EnumerateArray().Select(p=>p.GetProperty("alg").GetInt32()));
         var node=System.Text.Json.Nodes.JsonNode.Parse(registration.GetProperty("credential").GetRawText())!.AsObject();
         node["experimentalSlhDsa"]=true;
         node["response"]!["experimentalSlhDsa"]=true;

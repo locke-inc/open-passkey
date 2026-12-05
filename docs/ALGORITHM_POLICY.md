@@ -1,17 +1,22 @@
-# Algorithm policy and experimental SLH-DSA
+# Algorithm policy and experimental composite/SLH profiles
 
 ## Registration order
 
-Assigned-identifier defaults, in every shared server binding:
+Default offers in every shared server binding (private hybrid first):
 
-1. ML-DSA-87 (`-50`, FIPS 204 / RFC 9964).
-2. ES384 (`-35`, ECDSA P-384 / SHA-384).
-3. RS256 (`-257`, RSA PKCS#1 v1.5 / SHA-256).
-4. ES256 (`-7`, ECDSA P-256 / SHA-256), the last compatibility fallback.
+1. Experimental ML-DSA-87-ES384 (`-65538`, RFC10073 combiner / pinned JOSE-COSE draft-07 serialization).
+2. ML-DSA-87 (`-50`, FIPS 204 / RFC 9964).
+3. ES384 (`-35`, ECDSA P-384 / SHA-384).
+4. RS256 (`-257`, RSA PKCS#1 v1.5 / SHA-256).
+5. ES256 (`-7`, ECDSA P-256 / SHA-256), the last compatibility fallback.
+
+Hybrid has no enable flag. Unsupported authenticators negotiate the next supported
+algorithm; malformed hybrid credentials or failed components are always rejected.
+See [the full versioned hybrid contract](COMPOSITE87.md).
 
 Setting the **trusted server configuration** `experimentalSlhDsa: true` inserts
 experimental SLH-DSA-SHA2-128s immediately after ML-DSA-87:
-`[-50, -65537, -35, -257, -7]`. Go calls the option `ExperimentalSLHDSA`;
+`[-65538, -50, -65537, -35, -257, -7]`. Go calls the option `ExperimentalSLHDSA`;
 Python/Ruby/Rust use `experimental_slh_dsa`; .NET uses `ExperimentalSlhDsa`.
 The producer's create/assert inputs require the matching explicit opt-in.
 Request JSON cannot turn this configuration on. Defaults reject the private

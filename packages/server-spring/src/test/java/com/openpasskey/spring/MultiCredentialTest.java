@@ -62,7 +62,7 @@ class MultiCredentialTest {
         var service = new PasskeyService(props(false), new Stores.MemoryChallengeStore(), new Stores.MemoryCredentialStore());
         var response = service.beginRegistration("new-user", "bob");
         var parameters = (List<Map<String, Object>>) response.get("pubKeyCredParams");
-        assertEquals(List.of(-50, -35, -257, -7), parameters.stream().map(p -> p.get("alg")).toList());
+        assertEquals(List.of(-65538, -50, -35, -257, -7), parameters.stream().map(p -> p.get("alg")).toList());
         assertTrue(parameters.stream().allMatch(p -> "public-key".equals(p.get("type"))));
     }
 
@@ -86,7 +86,7 @@ class MultiCredentialTest {
             var service = new PasskeyService(properties, challenges, credentials);
             var options = service.beginRegistration("owner", "reader");
             var algorithms = (List<Map<String,Object>>) options.get("pubKeyCredParams");
-            assertEquals(enabled ? List.of(-50,-65537,-35,-257,-7) : List.of(-50,-35,-257,-7), algorithms.stream().map(p -> p.get("alg")).toList());
+            assertEquals(enabled ? List.of(-65538, -50,-65537,-35,-257,-7) : List.of(-65538, -50,-35,-257,-7), algorithms.stream().map(p -> p.get("alg")).toList());
             Map<String,Object> credential = mapper.convertValue(registration.get("credential"), Map.class);
             credential.put("experimentalSlhDsa", true);
             ((Map<String,Object>)credential.get("response")).put("experimentalSlhDsa", true);

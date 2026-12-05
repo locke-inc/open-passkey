@@ -47,7 +47,8 @@ and SLH standards research. All eight cores verify:
 
 | Algorithm | COSE alg | COSE kty | Notes |
 |-----------|----------|----------|-------|
-| ML-DSA-87 | -50 | 7 (AKP) | Default first choice, pure FIPS 204 |
+| ML-DSA-87-ES384 | private -65538 | 7 (AKP) | Default first choice; [composite profile](docs/COMPOSITE87.md) |
+| ML-DSA-87 | -50 | 7 (AKP) | Second choice, pure FIPS 204 |
 | Experimental SLH-DSA-SHA2-128s | private -65537 | 7 (AKP) | Pure FIPS 205; trusted producer/verifier opt-in |
 | ES384 | -35 | 2 (EC2), crv=2 | P-384, SHA-384, DER signatures |
 | RS256 | -257 | 3 (RSA) | SHA-256 / PKCS1v1.5; verifier 2048–8192 bits, producer 4096 |
@@ -57,8 +58,8 @@ and SLH standards research. All eight cores verify:
 
 ### Algorithm Negotiation
 
-Default server registration offers are `[-50,-35,-257,-7]`; trusted experimental
-SLH opt-in changes them to `[-50,-65537,-35,-257,-7]`. Client ceremony JSON cannot
+Default server registration offers are `[-65538,-50,-35,-257,-7]`; trusted experimental
+SLH opt-in changes them to `[-65538,-50,-65537,-35,-257,-7]`. Client ceremony JSON cannot
 enable this policy. Never use draft SLH placeholders -51/-52, assigned to
 ESP384/ESP512. Keep standard ML-DSA-65 and historical credentials verifiable;
 never relabel them. Packed self-attestation must match the credential algorithm.
@@ -290,3 +291,5 @@ All binary data in vectors is base64url-encoded (no padding).
 - [ ] Backup flags enforcement policies (RequireSingleDevice, RequireBackupEligible)
 
 Go HTTP credential stores persist nullable `BackupEligible` enrollment state and the latest verified `BackupState`. Known BE changes are rejected before authentication succeeds; historical nil BE is preserved as unknown. See packages/server-go/README.md.
+
+Hybrid enrollment uses fresh ML-DSA-87 + P-384 keys, RFC10073 combiner and draft-07 AKP serialization, private algorithm -65538. No runtime flag. `authenticator-ts` uses compositeKeyVersion=1 and seed32 plus P-384 PKCS8 internally; encrypted cross-device v1 wire is seed32||canonical SEC1DER64 (96 bytes). Existing nonzero software counters increment; newly created synced credentials retain zero. See docs/COMPOSITE87.md.

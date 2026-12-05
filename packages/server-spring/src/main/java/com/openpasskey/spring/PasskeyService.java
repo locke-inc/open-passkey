@@ -87,7 +87,7 @@ public class PasskeyService {
             "displayName", username
         ));
         List<Map<String, Object>> algorithms = new ArrayList<>();
-        for (int alg : props.isExperimentalSlhDsa() ? new int[]{-50, -65537, -35, -257, -7} : new int[]{-50, -35, -257, -7}) {
+        for (int alg : props.isExperimentalSlhDsa() ? new int[]{-65538, -50, -65537, -35, -257, -7} : new int[]{-65538, -50, -35, -257, -7}) {
             algorithms.add(Map.of("type", "public-key", "alg", alg));
         }
         options.put("pubKeyCredParams", algorithms);

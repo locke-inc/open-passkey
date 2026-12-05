@@ -8,6 +8,8 @@ module OpenPasskey
         alg = identify_algorithm(cose_key_data)
 
         case alg
+        when -65538
+          Composite87.verify(cose_key_data, auth_data, client_data_json, signature)
         when Cose::ALG_ES256
           ES256.verify(cose_key_data, auth_data, client_data_json, signature)
         when Cose::ALG_ES384

@@ -52,7 +52,7 @@ function base64urlDecode(input: string): Uint8Array {
 // --- Registration vectors ---
 
 describe("Registration vectors", () => {
-  const vf = { vectors: [...loadVectors("registration.json").vectors, ...loadVectors("mldsa65_registration.json").vectors, ...loadVectors("mldsa87_registration.json").vectors, ...loadVectors("es384_registration.json").vectors, ...loadVectors("rsa3072_registration.json").vectors, ...loadVectors("rsa2048_registration.json").vectors, ...loadVectors("slhdsa128s_registration.json").vectors] };
+  const vf = { vectors: [...loadVectors("registration.json").vectors, ...loadVectors("composite87_registration.json").vectors, ...loadVectors("mldsa65_registration.json").vectors, ...loadVectors("mldsa87_registration.json").vectors, ...loadVectors("es384_registration.json").vectors, ...loadVectors("rsa3072_registration.json").vectors, ...loadVectors("rsa2048_registration.json").vectors, ...loadVectors("slhdsa128s_registration.json").vectors] };
 
   for (const vec of vf.vectors) {
     it(vec.name, () => {
@@ -173,6 +173,7 @@ function runAuthenticationVectors(filename: string) {
 
 describe("Authentication vectors", () => {
   runAuthenticationVectors("authentication.json");
+  runAuthenticationVectors("composite87_authentication.json");
 });
 
 // --- Hybrid ML-DSA-65-ES256 authentication vectors ---

@@ -17,8 +17,8 @@ class StoreTest extends TestCase
         $config = new \OpenPasskey\Server\PasskeyConfig('example.com', 'Example', 'https://example.com');
         $handler = new \OpenPasskey\Server\PasskeyHandler($config);
         $options = $handler->beginRegistration('new-user', 'bob');
-        $this->assertSame([-50, -35, -257, -7], array_column($options['pubKeyCredParams'], 'alg'));
-        $this->assertSame(['public-key', 'public-key', 'public-key', 'public-key'], array_column($options['pubKeyCredParams'], 'type'));
+        $this->assertSame([-65538, -50, -35, -257, -7], array_column($options['pubKeyCredParams'], 'alg'));
+        $this->assertSame(['public-key', 'public-key', 'public-key', 'public-key', 'public-key'], array_column($options['pubKeyCredParams'], 'type'));
     }
 
     public function testExperimentalSlhPolicyIsServerOwnedForBothCeremonies(): void
@@ -30,7 +30,7 @@ class StoreTest extends TestCase
             $config = new \OpenPasskey\Server\PasskeyConfig('example.com', 'Example', 'https://example.com', experimentalSlhDsa: $enabled);
             $handler = new \OpenPasskey\Server\PasskeyHandler($config);
             $options = $handler->beginRegistration('owner', 'reader');
-            $this->assertSame($enabled ? [-50,-65537,-35,-257,-7] : [-50,-35,-257,-7], array_column($options['pubKeyCredParams'], 'alg'));
+            $this->assertSame($enabled ? [-65538, -50,-65537,-35,-257,-7] : [-65538, -50,-35,-257,-7], array_column($options['pubKeyCredParams'], 'alg'));
             $credential = $registration['credential'];
             $credential['experimentalSlhDsa'] = true;
             $credential['response']['experimentalSlhDsa'] = true;
