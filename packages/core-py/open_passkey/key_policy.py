@@ -16,6 +16,12 @@ def validate_public_key(data: bytes, legacy_credential_format: str | None = None
         if profile is None or (kty, alg) != profile[:2] or not isinstance(pub, bytes) or len(pub) != profile[2] or -2 in key:
             raise UnsupportedAlgorithmError()
         return
+    if kty == 7 and alg == -65538 and isinstance(pub, bytes) and len(pub) == 2689 and -2 not in key:
+        try:
+            ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP384R1(), pub[2592:])
+            return
+        except ValueError:
+            raise UnsupportedAlgorithmError()
     if kty == 7 and alg in (-49, -50) and isinstance(pub, bytes) and len(pub) == {-49: 1952, -50: 2592}[alg] and -2 not in key:
         return
     if (kty, alg) == (3, -257):
@@ -39,6 +45,6 @@ def validate_public_key(data: bytes, legacy_credential_format: str | None = None
 def validate_registration_key(data: bytes, experimental_slh_dsa: bool = False) -> None:
     validate_public_key(data, experimental_slh_dsa=experimental_slh_dsa)
     key = cbor2.loads(data)
-    labels = {1, 3, -1} if key[3] in (-49, -50, -65537) else ({1, 3, -1, -2} if key[3] == -257 else {1, 3, -1, -2, -3})
+    labels = {1, 3, -1} if key[3] in (-49, -50, -65537, -65538) else ({1, 3, -1, -2} if key[3] == -257 else {1, 3, -1, -2, -3})
     if set(key) != labels or cbor2.dumps(key, canonical=True) != data:
         raise UnsupportedAlgorithmError()

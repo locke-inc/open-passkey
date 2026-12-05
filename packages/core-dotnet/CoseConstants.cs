@@ -11,6 +11,7 @@ public static class CoseConstants
     public const int SlhDsaPubKeySize = 32;
     public const int AlgMLDSA65 = -49;
     public const int AlgMLDSA87 = -50;
+    public const int AlgExperimentalMLDSA87ES384 = -65538;
     public const int AlgCompositeMLDSA65ES256 = -52;
 
     // Key type identifiers

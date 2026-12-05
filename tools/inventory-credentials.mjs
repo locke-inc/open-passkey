@@ -36,12 +36,13 @@ export function inventoryCredential(record) {
     } else {
       // Duplicate/optional/noncanonical fields are not standard WebAuthn credential encodings.
       validateRegistrationPublicKey(bytes, true);
-      const classifications = { '-50': 'standard-mldsa87-encoding', '-49': 'standard-mldsa65-encoding', '-7': 'classical-es256', '-35': 'classical-es384', '-257': 'classical-rs256', '-65537': 'experimental-private-slh-dsa-sha2-128s-encoding' };
+      const classifications = { '-65538': 'experimental-private-mldsa87-es384-encoding', '-50': 'standard-mldsa87-encoding', '-49': 'standard-mldsa65-encoding', '-7': 'classical-es256', '-35': 'classical-es384', '-257': 'classical-rs256', '-65537': 'experimental-private-slh-dsa-sha2-128s-encoding' };
       result.classification = classifications[result.alg] ?? 'unknown';
       if (result.alg === -257) {
         const modulus = key['-1'];
         result.rsaModulusBits = (modulus.length - 1) * 8 + 32 - Math.clz32(modulus[0]);
       }
+      if (result.alg === -65538) result.action = 'private-use composite profile; retain bytes and re-enroll when a final identifier/profile is adopted';
       if (result.alg === -65537) result.action = 'private-use experimental profile; verify trusted opt-in and plan re-enrollment when assigned';
     }
   } catch {

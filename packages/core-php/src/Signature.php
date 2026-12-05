@@ -12,6 +12,7 @@ class Signature
         $alg = self::identifyAlgorithm($coseKeyData);
 
         match ($alg) {
+            -65538 => Composite87::verify($coseKeyData, $authData, $clientDataJSON, $signature),
             Cose::ALG_ES256 => ES256::verify($coseKeyData, $authData, $clientDataJSON, $signature),
             Cose::ALG_ES384 => ES384::verify($coseKeyData, $authData, $clientDataJSON, $signature),
             Cose::ALG_RS256 => RS256::verify($coseKeyData, $authData, $clientDataJSON, $signature),

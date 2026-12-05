@@ -9,6 +9,7 @@ module OpenPasskey
     ALG_EXPERIMENTAL_SLHDSA_SHA2_128S = -65537
     ALG_MLDSA65 = -49
     ALG_MLDSA87 = -50
+    ALG_EXPERIMENTAL_MLDSA87_ES384 = -65538
     ALG_COMPOSITE_MLDSA65_ES256 = -52
 
     KTY_EC2 = 2
@@ -18,7 +19,9 @@ module OpenPasskey
     def self.validate_registration_key(data, experimental_slh_dsa = false)
       validate_public_key(data, nil, experimental_slh_dsa)
       key = CborDecoder.decode(data)
-      expected = if key[3] == -65537
+      expected = if key[3] == -65538
+        [0xa3,1,7,3,0x3a,0,1,0,1,0x20,0x59,0x0a,0x81].pack("C*") + key[-1]
+      elsif key[3] == -65537
         [0xa3,1,7,3,0x3a,0,1,0,0,0x20,0x58,0x20].pack("C*") + key[-1]
       elsif key[3] == -35
         [0xa5,1,2,3,0x38,0x22,0x20,2,0x21,0x58,0x30].pack("C*") + key[-2] + [0x22,0x58,0x30].pack("C*") + key[-3]
@@ -42,6 +45,15 @@ module OpenPasskey
         profile = { "open-passkey-mldsa65-v0" => [8, -49, 1952],
                     "open-passkey-composite-v0" => [9, -52, 2017] }[legacy_credential_format]
         valid = profile && [kty, alg] == profile[0, 2] && pub.is_a?(String) && pub.bytesize == profile[2] && !key.key?(-2)
+      elsif [kty, alg] == [7, -65538]
+        valid=pub.is_a?(String) && pub.bytesize==2689 && pub.getbyte(2592)==4 && !key.key?(-2)
+        if valid
+          begin
+            ES384.raw_to_pkey(pub.byteslice(2593,48),pub.byteslice(2641,48))
+          rescue OpenSSL::OpenSSLError
+            valid=false
+          end
+        end
       elsif experimental_slh_dsa && [kty, alg] == [7, -65537]
         valid = pub.is_a?(String) && pub.bytesize == 32 && !key.key?(-2)
       elsif [kty, alg, pub] == [2, -35, 2]

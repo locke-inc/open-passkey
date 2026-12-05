@@ -1,6 +1,7 @@
 import {
   verifyRegistration,
   verifyAuthentication,
+  COSE_ALG_EXPERIMENTAL_MLDSA87_ES384,
   COSE_ALG_ES256,
   COSE_ALG_MLDSA87, COSE_ALG_ES384, COSE_ALG_RS256,
   COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S,
@@ -118,6 +119,7 @@ export class Passkey {
         displayName: req.username,
       },
       pubKeyCredParams: [
+        { type: "public-key", alg: COSE_ALG_EXPERIMENTAL_MLDSA87_ES384 },
         { type: "public-key", alg: COSE_ALG_MLDSA87 },
         ...(this.experimentalSlhDsa ? [{ type: "public-key", alg: COSE_ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S }] : []),
         { type: "public-key", alg: COSE_ALG_ES384 },

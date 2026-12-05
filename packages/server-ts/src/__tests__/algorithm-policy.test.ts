@@ -14,11 +14,11 @@ function setup(experimentalSlhDsa = false) {
 const fixture = (file: string) => JSON.parse(readFileSync(new URL(`../../../../spec/vectors/${file}`, import.meta.url), "utf8")).vectors[0].input;
 
 describe("algorithm policy at the server boundary", () => {
-  it.each([false, true])("keeps ML-DSA-87 first and ES256 last; private SLH opt-in=%s", async enabled => {
+  it.each([false, true])("keeps composite first, ML-DSA-87 second and ES256 last; private SLH opt-in=%s", async enabled => {
     const { passkey } = setup(enabled);
     const options = await passkey.beginRegistration({ userId: "new-user", username: "New User" });
     expect(options.pubKeyCredParams.map(p => p.alg)).toEqual(enabled
-      ? [-50, -65537, -35, -257, -7] : [-50, -35, -257, -7]);
+      ? [-65538, -50, -65537, -35, -257, -7] : [-65538, -50, -35, -257, -7]);
   });
 
   for (const family of ["es384", "rsa3072", "rsa2048", "slhdsa128s"]) {

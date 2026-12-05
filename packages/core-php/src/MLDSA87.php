@@ -37,6 +37,7 @@ class MLDSA87
                 size_t signature_len,
                 const uint8_t *public_key
             );
+            OQS_STATUS OQS_SIG_verify_with_ctx_str(const OQS_SIG *sig, const uint8_t *message, size_t message_len, const uint8_t *signature, size_t signature_len, const uint8_t *ctx_str, size_t ctx_str_len, const uint8_t *public_key);
             void OQS_SIG_free(OQS_SIG *sig);
         C, $libPath);
 
@@ -99,7 +100,7 @@ class MLDSA87
         self::verifyRaw($pub, $verifyData, $signature);
     }
 
-    public static function verifyRaw(string $publicKey, string $message, string $signature): void
+    public static function verifyRaw(string $publicKey, string $message, string $signature, string $context = ""): void
     {
         if (strlen($publicKey) !== Cose::MLDSA87_PUB_KEY_SIZE) {
             throw new WebAuthnException('unsupported_cose_algorithm');
@@ -121,12 +122,17 @@ class MLDSA87
         $keyBuf = self::$ffi->new('uint8_t[' . Cose::MLDSA87_PUB_KEY_SIZE . ']');
         \FFI::memcpy($keyBuf, $publicKey, Cose::MLDSA87_PUB_KEY_SIZE);
 
-        $result = self::$ffi->OQS_SIG_verify(
+        $ctxLen = strlen($context);
+        $ctxBuf = self::$ffi->new("uint8_t[" . max(1,$ctxLen) . "]");
+        if ($ctxLen) \FFI::memcpy($ctxBuf, $context, $ctxLen);
+        $result = self::$ffi->OQS_SIG_verify_with_ctx_str(
             self::$sigCtx,
             $msgBuf,
             $msgLen,
             $sigBuf,
             $sigLen,
+            $ctxBuf,
+            $ctxLen,
             $keyBuf,
         );
 

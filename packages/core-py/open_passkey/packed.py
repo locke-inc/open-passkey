@@ -25,6 +25,9 @@ def verify_packed_self_attestation(
 ) -> None:
     """Verify packed self-attestation (no x5c): signature over authData || SHA256(clientDataJSON)."""
     raw = cbor2.loads(cose_key_bytes)
+    if raw.get(3) == -65538:
+        from .composite87 import verify_composite87_signature
+        return verify_composite87_signature(cose_key_bytes, auth_data_raw, hashlib.sha256(client_data_json_raw).digest(), sig_bytes)
     if raw.get(3) in (-257, -65537):
         from .key_policy import validate_public_key
         validate_public_key(cose_key_bytes, experimental_slh_dsa=experimental_slh_dsa)

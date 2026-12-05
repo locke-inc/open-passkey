@@ -14,10 +14,12 @@ export interface ClientExtensionResults {
 }
 
 /** Absent on historical ES256 records. New records persist the negotiated algorithm. */
-export type CredentialAlgorithm = -7 | -35 | -257 | -49 | -50 | -65537;
+export type CredentialAlgorithm = -7 | -35 | -257 | -49 | -50 | -65537 | -65538;
 
 export interface StoredCredential {
   algorithm?: CredentialAlgorithm;
+  /** v1 binds the independently generated ML-DSA seed and P-384 key pair. */
+  compositeKeyVersion?: 1;
   /** ML-DSA seed (32 bytes) or experimental SLH-DSA-SHA2-128s seed (48 bytes). */
   privateKeySeed?: Uint8Array;
   credentialId: Uint8Array;

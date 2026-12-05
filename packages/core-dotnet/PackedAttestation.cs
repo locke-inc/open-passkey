@@ -21,6 +21,7 @@ internal static class PackedAttestation
             case CoseConstants.AlgES256: ES256.Verify(coseKeyBytes,verifyData,sig); break;
             case CoseConstants.AlgES384: ES384.Verify(coseKeyBytes,verifyData,sig); break;
             case CoseConstants.AlgRS256: RS256.Verify(coseKeyBytes,verifyData,sig); break;
+            case -65538: Composite87.Verify(coseKeyBytes,verifyData,sig); break;
             case CoseConstants.AlgExperimentalSlhDsaSha2128s: SLHDSA.Verify(coseKeyBytes,verifyData,sig); break;
             default: throw new WebAuthnException("unsupported_cose_algorithm");
         }

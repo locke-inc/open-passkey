@@ -211,6 +211,9 @@ def verify_authentication(
         verify_rs256_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes)
     elif alg == -35:
         verify_es384_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes)
+    elif alg == -65538:
+        from .composite87 import verify_composite87_signature
+        verify_composite87_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes)
     elif alg == -65537 and experimental_slh_dsa:
         verify_slhdsa_signature(stored_key_bytes, auth_data_raw, client_data_hash, sig_bytes)
     elif alg == COSE_ALG_MLDSA65:

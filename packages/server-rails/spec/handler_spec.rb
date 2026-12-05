@@ -21,8 +21,8 @@ RSpec.describe OpenPasskey::PasskeyHandler do
       expect(options[:rp][:id]).to eq("example.com")
       expect(options[:rp][:name]).to eq("Example")
       expect(options[:user][:name]).to eq("alice")
-      expect(options[:pubKeyCredParams].length).to eq(4)
-      expect(options[:pubKeyCredParams].map { |param| param[:alg] }).to eq([-50, -35, -257, -7])
+      expect(options[:pubKeyCredParams].length).to eq(5)
+      expect(options[:pubKeyCredParams].map { |param| param[:alg] }).to eq([-65538, -50, -35, -257, -7])
     end
 
     it "raises on empty userId" do
@@ -42,7 +42,7 @@ RSpec.describe OpenPasskey::PasskeyHandler do
       authentication = JSON.parse(File.read(File.join(vectors, "slhdsa128s_authentication.json")))["vectors"][0]["input"]
       config.experimental_slh_dsa = enabled
       options = handler.begin_registration("owner", "reader")
-      expect(options[:pubKeyCredParams].map { |p| p[:alg] }).to eq(enabled ? [-50,-65537,-35,-257,-7] : [-50,-35,-257,-7])
+      expect(options[:pubKeyCredParams].map { |p| p[:alg] }).to eq(enabled ? [-65538, -50,-65537,-35,-257,-7] : [-65538, -50,-35,-257,-7])
       credential = registration["credential"]
       credential["experimentalSlhDsa"] = true
       credential["response"]["experimentalSlhDsa"] = true

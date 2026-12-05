@@ -104,7 +104,7 @@ def test_userhandle_mismatch_still_rejected():
 def test_registration_prefers_mldsa87_and_preserves_native_fallback_and_prf():
     handler, _ = make_handler()
     options = handler.begin_registration("new-reader", "reader@example.com")
-    assert [p["alg"] for p in options["pubKeyCredParams"]] == [-50, -35, -257, -7]
+    assert [p["alg"] for p in options["pubKeyCredParams"]] == [-65538, -50, -35, -257, -7]
     assert options["extensions"]["prf"]["eval"]["first"]
 
 
@@ -121,7 +121,7 @@ def test_experimental_slh_policy_is_server_owned_for_both_ceremonies(enabled):
         origin="https://example.com", challenge_store=challenges, credential_store=credentials,
         experimental_slh_dsa=enabled))
     options = handler.begin_registration("owner", "reader")
-    assert [p["alg"] for p in options["pubKeyCredParams"]] == ([-50, -65537, -35, -257, -7] if enabled else [-50, -35, -257, -7])
+    assert [p["alg"] for p in options["pubKeyCredParams"]] == ([-65538, -50, -65537, -35, -257, -7] if enabled else [-65538, -50, -35, -257, -7])
     registration = fixture("registration")
     credential = registration["credential"]
     credential["experimentalSlhDsa"] = True

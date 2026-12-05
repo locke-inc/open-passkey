@@ -22,3 +22,5 @@ end
 require_relative "es384"
 require_relative "rs256"
 require_relative "slhdsa"
+
+require_relative "composite87"

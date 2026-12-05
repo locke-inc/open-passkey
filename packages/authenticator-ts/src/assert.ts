@@ -1,7 +1,7 @@
 import * as cborg from "cborg";
 import { slh_dsa_sha2_128s } from "@noble/post-quantum/slh-dsa.js";
 import { ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
-import { ALG_ES256, ALG_ES384, ALG_RS256, ALG_MLDSA65, ALG_MLDSA87, ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S, encodeMLDSAPublicKey, encodeSLHDSAPublicKey } from "./cose.js";
+import { ALG_EXPERIMENTAL_MLDSA87_ES384, encodeCompositePublicKey, ALG_ES256, ALG_ES384, ALG_RS256, ALG_MLDSA65, ALG_MLDSA87, ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S, encodeMLDSAPublicKey, encodeSLHDSAPublicKey } from "./cose.js";
 import { p1363ToDer } from "./der.js";
 import { sha256, base64urlEncode, concatBytes, uint32BE, toArrayBuffer } from "./util.js";
 import type { GetAssertionInput, GetAssertionResult, StoredCredential } from "./types.js";
@@ -26,7 +26,10 @@ export async function getAssertion(input: GetAssertionInput): Promise<GetAsserti
   const rpIdHash = await sha256(new TextEncoder().encode(input.rpId));
   const flagsByte = authenticatorFlags(ceremony, false);
   const flags = new Uint8Array([flagsByte]);
-  const signCountBytes = uint32BE(0);
+  // Existing nonzero counters retain monotonic behavior after provider upgrades.
+  const signCount = credential.signCount > 0 ? credential.signCount + 1 : 0;
+  if (!Number.isSafeInteger(signCount) || signCount > 0xffffffff) throw new Error("Credential counter exhausted");
+  const signCountBytes = uint32BE(signCount);
   const authData = concatBytes(rpIdHash, flags, signCountBytes);
 
   // Build clientDataJSON
@@ -46,7 +49,22 @@ export async function getAssertion(input: GetAssertionInput): Promise<GetAsserti
   const publicKey = cborg.decode(credential.publicKeyCose, { useMaps: true }) as Map<number, unknown>;
   if (!(publicKey instanceof Map) || publicKey.get(3) !== algorithm) throw new Error("Stored credential algorithm mismatch");
   let signature: Uint8Array;
-  if (algorithm === ALG_MLDSA87 || algorithm === ALG_MLDSA65 || algorithm === ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S) {
+  if (algorithm === ALG_EXPERIMENTAL_MLDSA87_ES384) {
+    if (credential.compositeKeyVersion !== 1 || credential.privateKeySeed?.length !== 32) throw new Error("Invalid composite private key version or seed");
+    const { publicKey: pqPublic, secretKey } = ml_dsa87.keygen(credential.privateKeySeed);
+    try {
+      const privateKey = await globalThis.crypto.subtle.importKey("pkcs8", toArrayBuffer(credential.privateKeyPkcs8), { name: "ECDSA", namedCurve: "P-384" }, true, ["sign"]);
+      const jwk = await globalThis.crypto.subtle.exportKey("jwk", privateKey);
+      const point = concatBytes(new Uint8Array([4]), decodeJwk(jwk.x!), decodeJwk(jwk.y!));
+      const expected = encodeCompositePublicKey(pqPublic, point);
+      if (expected.length !== credential.publicKeyCose.length || expected.some((v, i) => v !== credential.publicKeyCose[i])) throw new Error("Composite private keys do not match credential public key");
+      const label = new TextEncoder().encode("COMPSIG-MLDSA87-ECDSA-P384-SHA512");
+      const representative = concatBytes(new TextEncoder().encode("CompositeAlgorithmSignatures2025"), label, new Uint8Array([0]), new Uint8Array(await globalThis.crypto.subtle.digest("SHA-512", toArrayBuffer(signatureBase))));
+      const pqSignature = ml_dsa87.sign(representative, secretKey, { context: label });
+      const ecSignature = p1363ToDer(new Uint8Array(await globalThis.crypto.subtle.sign({ name: "ECDSA", hash: "SHA-384" }, privateKey, toArrayBuffer(representative))));
+      signature = concatBytes(pqSignature, ecSignature);
+    } finally { secretKey.fill(0); }
+  } else if (algorithm === ALG_MLDSA87 || algorithm === ALG_MLDSA65 || algorithm === ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S) {
     const slh = algorithm === ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S;
     if (slh && input.experimentalSlhDsa !== true) throw new Error("Experimental SLH-DSA requires explicit opt-in");
     if (credential.privateKeyPkcs8.length || credential.publicKeySpki.length) throw new Error("Unexpected classical key material on PQ credential");
@@ -80,7 +98,7 @@ export async function getAssertion(input: GetAssertionInput): Promise<GetAsserti
   const now = new Date().toISOString();
   const updatedCredential: StoredCredential = {
     ...credential,
-    signCount: 0,
+    signCount,
     backupState: ceremony.backupState,
     lastUsedAt: now,
   };
@@ -94,4 +112,8 @@ export async function getAssertion(input: GetAssertionInput): Promise<GetAsserti
     },
     updatedCredential,
   };
+}
+
+function decodeJwk(value: string): Uint8Array {
+  return Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 }

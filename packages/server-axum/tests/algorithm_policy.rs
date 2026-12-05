@@ -58,9 +58,9 @@ async fn registration_preference_and_experimental_profile_come_from_server_confi
             })
             .collect();
         let expected = if enabled {
-            vec![-50, -65537, -35, -257, -7]
+            vec![-65538, -50, -65537, -35, -257, -7]
         } else {
-            vec![-50, -35, -257, -7]
+            vec![-65538, -50, -35, -257, -7]
         };
         assert_eq!(actual, expected);
     }

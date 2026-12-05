@@ -76,7 +76,7 @@ pub async fn begin_registration(
             "name": req.username,
             "displayName": req.username,
         },
-        "pubKeyCredParams": (if state.config.experimental_slh_dsa { vec![-50, -65537, -35, -257, -7] } else { vec![-50, -35, -257, -7] })
+        "pubKeyCredParams": (if state.config.experimental_slh_dsa { vec![-65538, -50, -65537, -35, -257, -7] } else { vec![-65538, -50, -35, -257, -7] })
             .into_iter().map(|alg| json!({"type": "public-key", "alg": alg})).collect::<Vec<_>>(),
         "authenticatorSelection": {
             "residentKey": "preferred",

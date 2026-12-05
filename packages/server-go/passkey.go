@@ -136,7 +136,7 @@ func New(config Config) (*Passkey, error) {
 
 // registrationParameters never advertises unassigned draft identifiers.
 func (p *Passkey) registrationParameters() []map[string]any {
-	algorithms := []int{-50}
+	algorithms := []int{webauthn.AlgExperimentalMLDSA87ES384, -50}
 	if p.config.ExperimentalSLHDSA {
 		algorithms = append(algorithms, -65537)
 	}

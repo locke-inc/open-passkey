@@ -59,7 +59,7 @@ public class PasskeyService
             ["rp"] = new { id = _config.RpId, name = _config.RpDisplayName },
             ["user"] = new { id = Base64UrlEncode(System.Text.Encoding.UTF8.GetBytes(userId)), name = username, displayName = username },
             ["pubKeyCredParams"] = (_config.ExperimentalSlhDsa
-                ? new[] { -50, -65537, -35, -257, -7 } : new[] { -50, -35, -257, -7 })
+                ? new[] { -65538, -50, -65537, -35, -257, -7 } : new[] { -65538, -50, -35, -257, -7 })
                 .Select(alg => new { type = "public-key", alg }).ToArray(),
             ["authenticatorSelection"] = new { residentKey = "preferred", userVerification = "preferred" },
             ["timeout"] = _config.ChallengeTimeoutSeconds * 1000,

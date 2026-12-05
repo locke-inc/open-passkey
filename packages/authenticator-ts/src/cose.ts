@@ -9,6 +9,7 @@ const COSE_Y = -3;
 const KTY_EC2 = 2;
 const CRV_P256 = 1;
 
+export const ALG_EXPERIMENTAL_MLDSA87_ES384 = -65538;
 export const ALG_ES256 = -7;
 export const ALG_ES384 = -35;
 export const ALG_RS256 = -257;
@@ -52,4 +53,11 @@ export function encodeRSAPublicKey(n: Uint8Array, e: Uint8Array): Uint8Array {
 export function encodeSLHDSAPublicKey(publicKey: Uint8Array): Uint8Array {
   if (publicKey.length !== 32) throw new Error("Invalid SLH-DSA-SHA2-128s public key length");
   return cborg.encode(new Map<number, number | Uint8Array>([[1, 7], [3, ALG_EXPERIMENTAL_SLH_DSA_SHA2_128S], [-1, publicKey]]));
+}
+
+/** Experimental RFC 10073/draft-07 composite carried in an RFC 9964 AKP. */
+export function encodeCompositePublicKey(mldsa: Uint8Array, point: Uint8Array): Uint8Array {
+  if (mldsa.length !== 2592 || point.length !== 97 || point[0] !== 4) throw new Error("Invalid composite public key");
+  const pub = new Uint8Array(2689); pub.set(mldsa); pub.set(point, 2592);
+  return cborg.encode(new Map<number, number | Uint8Array>([[1, 7], [3, ALG_EXPERIMENTAL_MLDSA87_ES384], [-1, pub]]));
 }

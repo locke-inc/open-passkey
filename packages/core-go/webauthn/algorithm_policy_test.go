@@ -182,3 +182,19 @@ func TestMLDSA87HasNoLegacyException(t *testing.T) {
 		}
 	}
 }
+
+func TestCredentialAlgorithmMetadata(t *testing.T) {
+	for _, alg := range []int{AlgExperimentalMLDSA87ES384, AlgMLDSA87, AlgES384, AlgES256, AlgCompositeMLDSA65ES256} {
+		// Header reporting deliberately does not claim a complete or trusted key.
+		encoded, _ := cbor.Marshal(map[int]any{1: 7, 3: alg})
+		actual, err := CredentialAlgorithm(encoded)
+		if err != nil || actual != alg {
+			t.Fatalf("algorithm %d: got %d, %v", alg, actual, err)
+		}
+	}
+	for _, malformed := range [][]byte{nil, {0xa1, 1, 7}, {0xa2, 1, 7, 3, 0x61, 0x78}, {0xa3, 1, 7, 3, 0x26, 3, 0x38, 0x31}, {0xa2, 1, 7, 3, 0x26, 0}} {
+		if _, err := CredentialAlgorithm(malformed); err == nil {
+			t.Fatalf("accepted malformed header %x", malformed)
+		}
+	}
+}

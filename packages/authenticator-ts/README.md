@@ -24,7 +24,7 @@ const result = await createCredential({
   userName: "alice@example.com",
   challenge: challengeBytes, // Uint8Array
   origin: "https://example.com",
-  algorithms: [-50, -35, -257, -7], // ML-DSA-87, ES384, RSA, ES256, in RP preference order
+  algorithms: [-65538, -50, -35, -257, -7], // Hybrid, ML-DSA-87, ES384, RSA, ES256
   extensions: { credProps: true },
   ceremony: {
     userPresent: true,
@@ -71,12 +71,14 @@ const result = await getAssertion({
 |----------|-------------|
 | `createCredential(input)` | Simulates `navigator.credentials.create()` |
 | `getAssertion(input)` | Simulates `navigator.credentials.get()` |
+| `exportCompositePrivateKey(credential)` | Encodes the hybrid private material for encrypted transfer |
+| `importCompositePrivateKey(bytes, publicKeyCose)` | Restores hybrid private material and checks its binding to the credential public key |
 
-Both functions require explicit `ceremony` facts. The authenticator never
+Creation and assertion require explicit `ceremony` facts. The authenticator never
 infers user verification or backup flags from a WebAuthn preference. A
 `userVerification: "required"` request fails unless `userVerified` is true.
-Synced credential assertions always use `signCount: 0`. Cross-origin callers
-must also provide `crossOrigin: true` and a distinct, trustworthy `topOrigin`.
+New synced credentials use `signCount: 0`. Assertions from historical credentials
+with nonzero counters increment their counters. Cross-origin callers must provide `crossOrigin: true` and a distinct, trustworthy `topOrigin`.
 RP IDs are checked against bundled ICANN and private Public Suffix List rules
 without a ceremony-time network request. `credProps` is negotiated as a
 client-only extension and therefore does not set the authenticator-data ED bit.

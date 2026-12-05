@@ -27,6 +27,7 @@ public final class PackedAttestation {
             case CoseConstants.ALG_ES256: valid=ES256.verify(ES256.publicKeyFromCose(coseKey),verifyData,sig); break;
             case CoseConstants.ALG_ES384: valid=ES384.verify(ES384.publicKeyFromCose(coseKey),verifyData,sig); break;
             case CoseConstants.ALG_RS256: valid=RS256.verify(coseKey,verifyData,sig); break;
+            case -65538: valid=Composite87.verify((byte[])coseKey.get(-1),verifyData,sig); break;
             case CoseConstants.ALG_EXPERIMENTAL_SLHDSA_SHA2_128S: valid=SLHDSA.verify((byte[])coseKey.get(-1),verifyData,sig); break;
             default: throw new WebAuthnException("unsupported_cose_algorithm", "Unsupported algorithm");
         }

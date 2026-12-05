@@ -19,6 +19,7 @@ public final class CoseConstants {
     public static final int ALG_EXPERIMENTAL_SLHDSA_SHA2_128S = -65537;
     public static final int ALG_MLDSA65 = -49;
     public static final int ALG_MLDSA87 = -50;
+    public static final int ALG_EXPERIMENTAL_MLDSA87_ES384 = -65538;
     public static final int ALG_COMPOSITE_MLDSA65_ES256 = -52;
 
     // COSE key map labels

@@ -23,9 +23,9 @@ func TestAlgorithmPolicy(t *testing.T) {
 					t.Fatal(err)
 				}
 				offer := decodeResponse(t, postJSON(p.BeginRegistration, map[string]string{"userId": "new-user", "username": "New User"}))["pubKeyCredParams"].([]any)
-				want := []int{-50, -35, -257, -7}
+				want := []int{-65538, -50, -35, -257, -7}
 				if enabled {
-					want = []int{-50, -65537, -35, -257, -7}
+					want = []int{-65538, -50, -65537, -35, -257, -7}
 				}
 				if len(offer) != len(want) {
 					t.Fatalf("offer %v", offer)

@@ -46,7 +46,7 @@ class PasskeyHandler:
             },
             "pubKeyCredParams": [
                 {"type": "public-key", "alg": alg}
-                for alg in ([-50, -65537, -35, -257, -7] if self.config.experimental_slh_dsa else [-50, -35, -257, -7])
+                for alg in ([-65538, -50, -65537, -35, -257, -7] if self.config.experimental_slh_dsa else [-65538, -50, -35, -257, -7])
             ],
             "authenticatorSelection": {
                 "residentKey": "preferred",

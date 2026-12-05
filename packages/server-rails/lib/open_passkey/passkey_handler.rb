@@ -37,7 +37,7 @@ module OpenPasskey
           name: username,
           displayName: username
         },
-        pubKeyCredParams: (@config.experimental_slh_dsa ? [-50, -65537, -35, -257, -7] : [-50, -35, -257, -7]).map { |alg| { type: "public-key", alg: alg } },
+        pubKeyCredParams: (@config.experimental_slh_dsa ? [-65538, -50, -65537, -35, -257, -7] : [-65538, -50, -35, -257, -7]).map { |alg| { type: "public-key", alg: alg } },
         authenticatorSelection: {
           residentKey: "preferred",
           userVerification: "preferred"

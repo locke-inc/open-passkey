@@ -92,3 +92,10 @@ test('classifies complete new keys without calling private SLH standard or RSA p
     if (family === 'slhdsa128s') assert.match(result.action, /private-use experimental/);
   }
 });
+
+test('classifies the complete private hybrid without claiming an IANA assignment', () => {
+  const fixture = JSON.parse(readFileSync(new URL('../spec/vectors/composite87_private_interop.json', import.meta.url), 'utf8'));
+  const result = inventoryCredential({ credentialId: 'hybrid', publicKeyCose: fixture.publicKeyCose });
+  assert.equal(result.classification, 'experimental-private-mldsa87-es384-encoding');
+  assert.equal(result.alg, -65538);
+});

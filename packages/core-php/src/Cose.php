@@ -13,6 +13,7 @@ class Cose
     public const ALG_EXPERIMENTAL_SLHDSA_SHA2_128S = -65537;
     public const ALG_MLDSA65 = -49;
     public const ALG_MLDSA87 = -50;
+    public const ALG_EXPERIMENTAL_MLDSA87_ES384 = -65538;
     public const ALG_COMPOSITE_MLDSA65_ES256 = -52;
 
     public const KTY_EC2 = 2;
@@ -24,6 +25,7 @@ class Cose
         self::validatePublicKey($data, null, $experimentalSlhDsa);
         $key = CborDecoder::decode($data);
         $expected = match ($key[3]) {
+            -65538 => hex2bin('a30107033a0001000120590a81') . $key[-1],
             -65537 => hex2bin('a30107033a00010000205820') . $key[-1],
             -35 => hex2bin('a501020338222002215830') . $key[-2] . hex2bin('225830') . $key[-3],
             -257 => hex2bin('a401030339010020') . self::canonicalBytes($key[-1]) . hex2bin('21') . self::canonicalBytes($key[-2]),
@@ -52,6 +54,9 @@ class Cose
             };
             $valid = $profile !== null && [$kty, $alg] === array_slice($profile, 0, 2)
                 && is_string($pub) && strlen($pub) === $profile[2] && !array_key_exists(-2, $key);
+        } elseif ([$kty, $alg] === [7, -65538]) {
+            $valid = is_string($pub) && strlen($pub) === 2689 && $pub[2592] === "\x04" && !array_key_exists(-2, $key);
+            if ($valid) $valid = openssl_pkey_get_public(ES384::rawToPem(substr($pub,2593,48),substr($pub,2641,48))) !== false;
         } elseif ($experimentalSlhDsa && [$kty, $alg] === [7, -65537]) {
             $valid = is_string($pub) && strlen($pub) === 32 && !array_key_exists(-2, $key);
         } elseif ([$kty, $alg, $pub] === [2, -35, 2]) {

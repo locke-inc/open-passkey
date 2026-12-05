@@ -218,7 +218,7 @@ describe("Authentication round-trip", () => {
     })).not.toThrow();
   });
 
-  it("encodes supplied ceremony facts and always reports a zero counter", async () => {
+  it("encodes supplied ceremony facts and preserves historical nonzero counters", async () => {
     const createResult = await createCredential({
       rpId: RP_ID,
       rpName: "Example",
@@ -261,8 +261,8 @@ describe("Authentication round-trip", () => {
     });
 
     expect(authResult.flags).toBe(0x09); // UP + BE
-    expect(authResult.signCount).toBe(0);
-    expect(assertionResult.updatedCredential.signCount).toBe(0);
+    expect(authResult.signCount).toBe(43);
+    expect(assertionResult.updatedCredential.signCount).toBe(43);
   });
 
   it("creates an assertion that core-ts verifies", async () => {

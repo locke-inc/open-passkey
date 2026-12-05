@@ -92,3 +92,42 @@ pub(crate) fn verify_experimental_slhdsa(
         Err(WebAuthnError::SignatureInvalid)
     }
 }
+
+/// RFC10073 combiner, fixed ML-DSA context; no fallback after a component fails.
+pub(crate) fn verify_composite87(
+    public: &[u8],
+    message: &[u8],
+    signature: &[u8],
+) -> Result<(), WebAuthnError> {
+    use fips204::{
+        ml_dsa_87,
+        traits::{SerDes, Verifier},
+    };
+    use sha2::Sha512;
+    if public.len() != 2689 || signature.len() < 4635 || signature.len() > 4731 {
+        return Err(WebAuthnError::SignatureInvalid);
+    }
+    let label = b"COMPSIG-MLDSA87-ECDSA-P384-SHA512";
+    let mut representative = b"CompositeAlgorithmSignatures2025".to_vec();
+    representative.extend_from_slice(label);
+    representative.push(0);
+    representative.extend_from_slice(&Sha512::digest(message));
+    let pk = ml_dsa_87::PublicKey::try_from_bytes(
+        public[..2592]
+            .try_into()
+            .map_err(|_| WebAuthnError::SignatureInvalid)?,
+    )
+    .map_err(|_| WebAuthnError::SignatureInvalid)?;
+    let sig: [u8; 4627] = signature[..4627]
+        .try_into()
+        .map_err(|_| WebAuthnError::SignatureInvalid)?;
+    if !pk.verify(&representative, &sig, label) {
+        return Err(WebAuthnError::SignatureInvalid);
+    }
+    verify_es384(
+        &public[2593..2641],
+        &public[2641..],
+        &representative,
+        &signature[4627..],
+    )
+}

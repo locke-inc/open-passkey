@@ -155,6 +155,7 @@ public static class WebAuthn
             case CoseConstants.AlgES384:
                 ES384.Verify(input.StoredPublicKeyCose, verifyData, sigBytes);
                 break;
+            case -65538: Composite87.Verify(input.StoredPublicKeyCose, verifyData, sigBytes); break;
             case CoseConstants.AlgExperimentalSlhDsaSha2128s:
                 SLHDSA.Verify(input.StoredPublicKeyCose, verifyData, sigBytes);
                 break;
@@ -190,6 +191,8 @@ public static class WebAuthn
         byte[] expected;
         if (key[CBORObject.FromObject(3)].AsInt32() == -257)
             expected = Convert.FromHexString("A401030339010020").Concat(CanonicalBytes(key[CBORObject.FromObject(-1)].GetByteString())).Concat(new byte[]{0x21}).Concat(CanonicalBytes(key[CBORObject.FromObject(-2)].GetByteString())).ToArray();
+        else if (key[CBORObject.FromObject(3)].AsInt32() == -65538)
+            expected = Convert.FromHexString("A30107033A0001000120590A81").Concat(key[CBORObject.FromObject(-1)].GetByteString()).ToArray();
         else if (key[CBORObject.FromObject(3)].AsInt32() == -65537)
             expected = Convert.FromHexString("A30107033A00010000205820").Concat(key[CBORObject.FromObject(-1)].GetByteString()).ToArray();
         else if (key[CBORObject.FromObject(3)].AsInt32() == -35)
@@ -223,6 +226,10 @@ public static class WebAuthn
                 && !key.ContainsKey(CBORObject.FromObject(-2));
         }
         else if (kty==3 && alg==-257) { valid=RS256.ValidKey(key); }
+        else if (kty==7 && alg==-65538) {
+            valid=pub?.Type==CBORType.ByteString && pub.GetByteString().Length==2689 && !key.ContainsKey(CBORObject.FromObject(-2));
+            if(valid) { try { using var ec=Composite87.PublicKey(pub!.GetByteString()); } catch { valid=false; } }
+        }
         else if (experimentalSlhDsa && kty == 7 && alg == -65537)
         {
             valid = pub?.Type == CBORType.ByteString && pub.GetByteString().Length == 32 && !key.ContainsKey(CBORObject.FromObject(-2));

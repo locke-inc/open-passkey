@@ -1,6 +1,6 @@
 # open-passkey
 
-An open-source library for adding passkey authentication to any app. Built on [WebAuthn](https://www.w3.org/TR/webauthn-3/), with ML-DSA-87/65, ES384, RSA, ES256 and experimental SLH-DSA verification in Go, TypeScript, Python, Java, .NET, Rust, PHP, and Ruby.
+An open-source library for adding passkey authentication to any app. Built on [WebAuthn](https://www.w3.org/TR/webauthn-3/), with hybrid ML-DSA-87-ES384, ML-DSA-87/65, ES384, RSA, ES256 and experimental SLH-DSA verification in Go, TypeScript, Python, Java, .NET, Rust, PHP, and Ruby.
 
 > **Migration required:** Earlier releases used nonstandard PQ key encodings and advertised a conflicting composite identifier. Read [the migration guide](docs/ALGORITHM_MIGRATION.md) before upgrading an existing credential store. SDK remembered vault unlock is also disabled; fresh PRF evaluation is required.
 
@@ -8,16 +8,20 @@ An open-source library for adding passkey authentication to any app. Built on [W
 
 | Algorithm | COSE alg | Public key encoding | Policy |
 |-----------|----------|---------------------|--------|
-| ML-DSA-87 | `-50` | AKP `kty=7`, 2592-byte public key | First registration preference; [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html) |
-| SLH-DSA-SHA2-128s | private `-65537` | AKP `kty=7`, 32-byte public key | Experimental, explicit trusted opt-in only; second preference when enabled |
+| ML-DSA-87-ES384 | private `-65538` | AKP `kty=7`, ML-DSA-87 + uncompressed P-384 (2689 bytes) | First preference; experimental [composite profile](docs/COMPOSITE87.md), fresh keys required |
+| ML-DSA-87 | `-50` | AKP `kty=7`, 2592-byte public key | Second registration preference; [RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html) |
+| SLH-DSA-SHA2-128s | private `-65537` | AKP `kty=7`, 32-byte public key | Experimental, explicit trusted opt-in only; after ML-DSA-87 when enabled |
 | ES384 | `-35` | EC2 `kty=2`, P-384 | Classical fallback before RSA |
 | RS256 | `-257` | RSA `kty=3`, unsigned modulus/exponent | RSA-4096 producer; RSA-2048 compatibility retained |
 | ES256 | `-7` | EC2 `kty=2`, P-256 | Last registration preference |
 | ML-DSA-65 | `-49` | AKP `kty=7` | Existing credentials and explicit producer requests; omitted from default offers |
 | Historical Open Passkey composite | historical `-52` | historical `kty=9`, private concatenation | Proven existing credentials only; re-enroll |
 
-Default registration order is `[-50, -35, -257, -7]`. With trusted server
-`experimentalSlhDsa: true`, it is `[-50, -65537, -35, -257, -7]`. The software
+Hybrid is enabled by default with classical/PQ compatibility fallbacks. Its private
+identifier is experimental; see [the pinned wire profile](docs/COMPOSITE87.md).
+
+Default registration order is `[-65538, -50, -35, -257, -7]`. With trusted server
+`experimentalSlhDsa: true`, it is `[-65538, -50, -65537, -35, -257, -7]`. The software
 authenticator requires its own matching opt-in for SLH creation and assertions;
 a website request cannot enable the server policy. See [algorithm policy and
 SLH identifier research](docs/ALGORITHM_POLICY.md) for language-specific options.
@@ -28,7 +32,7 @@ disabled by default and not a claim of standard interoperability. Historical
 `-52` composite and `kty=8` ML-DSA keys also remain nonstandard; never relabel
 stored credentials to a different algorithm or key format.
 
-The TypeScript software authenticator creates and signs with ML-DSA-87/65,
+The TypeScript software authenticator creates and signs with hybrid ML-DSA-87-ES384, ML-DSA-87/65,
 ES384, RSA and ES256, plus opt-in SLH-DSA-SHA2-128s. New software RSA keys are
 4096 bits; valid 2048-bit credentials continue to verify. Native browser/platform
 support and third-party website acceptance remain separate. Pure PQ signatures,

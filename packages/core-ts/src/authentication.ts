@@ -1,4 +1,4 @@
-import { createVerify, createPublicKey } from "node:crypto";
+import { createHash, createVerify, createPublicKey } from "node:crypto";
 import { decode } from "cbor-x";
 import { slh_dsa_sha2_128s } from "@noble/post-quantum/slh-dsa.js";
 import { ml_dsa65, ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
@@ -8,6 +8,7 @@ import { parseAuthenticatorData, verifyRPIdHash } from "./authdata.js";
 import { SignatureInvalidError, SignCountRollbackError, UnsupportedAlgorithmError, UserPresenceRequiredError, UserVerificationRequiredError, InvalidBackupStateError } from "./errors.js";
 import {
   validateCredentialPublicKey,
+  COSE_ALG_EXPERIMENTAL_MLDSA87_ES384,
   COSE_ALG_ES256,
   COSE_ALG_ES384,
   COSE_ALG_RS256,
@@ -224,6 +225,24 @@ export function verifyCredentialSignature(coseKeyBytes: Uint8Array, authDataRaw:
   signature: Uint8Array, legacyCredentialFormat?: LegacyCredentialFormat, experimentalSlhDsa = false): void {
   validateCredentialPublicKey(coseKeyBytes, legacyCredentialFormat, experimentalSlhDsa);
   switch (identifyCOSEAlgorithm(coseKeyBytes)) {
+    case COSE_ALG_EXPERIMENTAL_MLDSA87_ES384: {
+      const key = decode(coseKeyBytes) as Record<string, unknown>;
+      const pub = key["-1"] as Uint8Array;
+      const label = Buffer.from("COMPSIG-MLDSA87-ECDSA-P384-SHA512", "ascii");
+      const representative = Buffer.concat([Buffer.from("CompositeAlgorithmSignatures2025", "ascii"), label, Buffer.from([0]), createHash("sha512").update(Buffer.concat([authDataRaw, clientDataHash])).digest()]);
+      if (signature.length < 4635 || signature.length > 4731) throw new SignatureInvalidError();
+      const tradSignature = signature.slice(4627);
+      validateDEREcdsaSignature(tradSignature, 48);
+      let valid = false;
+      try {
+        valid = ml_dsa87.verify(signature.slice(0, 4627), representative, pub.slice(0, 2592), { context: label });
+        const tradKey = createPublicKey({ key: { kty: "EC", crv: "P-384", x: Buffer.from(pub.slice(2593, 2641)).toString("base64url"), y: Buffer.from(pub.slice(2641)).toString("base64url") }, format: "jwk" });
+        const verifier = createVerify("SHA384"); verifier.update(representative);
+        valid = valid && verifier.verify(tradKey, tradSignature);
+      } catch { valid = false; }
+      if (!valid) throw new SignatureInvalidError();
+      return;
+    }
     case COSE_ALG_ES256:
     case COSE_ALG_ES384:
     case COSE_ALG_RS256:

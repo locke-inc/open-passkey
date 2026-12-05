@@ -7,6 +7,7 @@ RSpec.describe "Registration vectors" do
   vectors_path = File.expand_path("../../../spec/vectors/registration.json", __dir__)
   data = JSON.parse(File.read(vectors_path))
 
+  data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/composite87_registration.json", __dir__)))["vectors"]
   data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/mldsa65_registration.json", __dir__)))["vectors"]
   data["vectors"] += JSON.parse(File.read(File.expand_path("../../../spec/vectors/mldsa87_registration.json", __dir__)))["vectors"]
 

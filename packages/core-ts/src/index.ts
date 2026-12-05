@@ -41,6 +41,7 @@ export {
   InvalidAttestationStatementError,
 } from "./errors.js";
 export {
+  COSE_ALG_EXPERIMENTAL_MLDSA87_ES384,
   COSE_ALG_ES256,
   COSE_ALG_ES384,
   COSE_ALG_RS256,
