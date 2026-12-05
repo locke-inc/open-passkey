@@ -29,7 +29,7 @@
   "license": "MIT",
   "type": "module",
   "devDependencies": {
-    "@types/node": "^25.9.12",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.1",
     "fake-indexeddb": "^6.2.8",
     "typescript": "^5.9.3",
