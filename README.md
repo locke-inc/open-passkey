@@ -1,5 +1,9 @@
 # open-passkey
 
+## Production passkey status
+
+Passkey support is **live in production**. Browser 1.40.2 enables the external WebAuthn provider without a production feature flag or a dependency on the Polis rollout endpoint. Connor confirmed the production rollout on December 7, 2026. The [1.40.2 release](https://github.com/locke-inc/browser/releases/tag/v1.40.2) records the shipped source and validation. Local provider opt-out and site restrictions, vault unlock, explicit approval, and verification requirements continue to apply. Remaining platform, shared-vault, and presentation work is follow-up work; it must not be described as waiting for the retired production rollout flag.
+
 An open-source library for adding passkey authentication to any app. Built on [WebAuthn](https://www.w3.org/TR/webauthn-3/), with hybrid ML-DSA-87-ES384, ML-DSA-87/65, ES384, RSA, ES256 and experimental SLH-DSA verification in Go, TypeScript, Python, Java, .NET, Rust, PHP, and Ruby.
 
 > **Migration required:** Earlier releases used nonstandard PQ key encodings and advertised a conflicting composite identifier. Read [the migration guide](docs/ALGORITHM_MIGRATION.md) before upgrading an existing credential store. SDK remembered vault unlock is also disabled; fresh PRF evaluation is required.

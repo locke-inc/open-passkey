@@ -1,5 +1,9 @@
 # CLAUDE.md — open-passkey
 
+## Production passkey status
+
+Passkey support is **live in production**. Browser 1.40.2 enables the external WebAuthn provider without a production feature flag or a dependency on the Polis rollout endpoint. Connor confirmed the production rollout on December 7, 2026. The [1.40.2 release](https://github.com/locke-inc/browser/releases/tag/v1.40.2) records the shipped source and validation. Local provider opt-out and site restrictions, vault unlock, explicit approval, and verification requirements continue to apply. Remaining platform, shared-vault, and presentation work is follow-up work; it must not be described as waiting for the retired production rollout flag.
+
 Development reference for Claude Code when working in this repository.
 
 ## Project Overview
