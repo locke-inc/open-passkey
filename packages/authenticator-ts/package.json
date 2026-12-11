@@ -32,7 +32,7 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
-    "@noble/post-quantum": "0.5.4",
+    "@noble/post-quantum": "0.8.0",
     "cborg": "^4.2.8",
     "tldts": "^7.4.11"
   }
